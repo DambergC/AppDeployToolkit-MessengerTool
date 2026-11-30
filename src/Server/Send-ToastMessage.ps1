@@ -5,7 +5,7 @@ Queues a plain-text notification for a SQL notification group.
 Validates expiry and optional repeat settings, checks the SQL TCP port by
 default, and queues through parameterized SQL with server logging.
 Use ExpiresUtc with an explicit timezone OR ActiveDuration with DurationUnit.
-Queueing does not confirm delivery. For GUI functions, import ToastAdmin.psm1.
+Queueing does not confirm delivery.
 .PARAMETER ConfigPath
 Path to the administrator's local configuration data file.
 .PARAMETER GroupName

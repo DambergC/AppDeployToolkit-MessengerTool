@@ -7,7 +7,7 @@ Adds missing SQL groups, clients and memberships using parameterized SQL.
 When SearchBase is an AD group, removes tag memberships for computers no longer
 in that group and deletes those computers from SQL if they have no tags left.
 Other tags and their computers are preserved. AD is read-only. WhatIf prevents SQL writes but still reads
-AD/configuration and writes normal server logs. For GUI functions, import ToastAdmin.psm1.
+AD/configuration and writes normal server logs.
 .PARAMETER ConfigPath
 Path to the administrator's local configuration data file.
 .PARAMETER Tag
