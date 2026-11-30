@@ -1,0 +1,247 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="102" errors="0" failures="7" not-run="0" inconclusive="0" ignored="0" skipped="4" invalid="0" date="2026-11-30" time="14:41:59">
+  <environment os-version="7.0.0-1017-azure" platform="Linux" cwd="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool" user="runner" clr-version="10.0.15" user-domain="" nunit-version="2.5.8.0" machine-name="runnervmeozm8" />
+  <culture-info current-culture="" current-uiculture="" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Failure" success="False" time="28.5841" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastAdmin.Tests.ps1" executed="True" result="Failure" success="False" time="2.8466" asserts="0" description="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastAdmin.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="ToastAdmin GUI functions" executed="True" result="Failure" success="False" time="2.4406" asserts="0" description="ToastAdmin GUI functions">
+            <results>
+              <test-case description="returns a queue object and forwards message options without parsing text" name="ToastAdmin GUI functions.returns a queue object and forwards message options without parsing text" time="0.6921" asserts="0" success="False" result="Failure" executed="True">
+                <failure>
+                  <message>PlatformNotSupportedException: Windows Principal functionality is not supported on this platform.
+MethodInvocationException: Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."</message>
+                  <stack-trace>at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82
+at Send-ToastMessage, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Module/ToastAdmin.psm1:136
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastAdmin.Tests.ps1:35</stack-trace>
+                </failure>
+              </test-case>
+              <test-case description="skips the whole send operation during WhatIf" name="ToastAdmin GUI functions.skips the whole send operation during WhatIf" time="0.2038" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="preserves sender validation and propagates SQL failures to GUI callers" name="ToastAdmin GUI functions.preserves sender validation and propagates SQL failures to GUI callers" time="0.2776" asserts="0" success="False" result="Failure" executed="True">
+                <failure>
+                  <message>Expected an exception with message like '*SQL unavailable*' to be thrown, but the message was 'Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."'. from /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82 char:1
+    + $domainUser = [System.Security.Principal.WindowsIdentity]::GetCurrent …
+    + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~</message>
+                  <stack-trace>at { Send-ToastMessage -ConfigPath admin.psd1 -GroupName IT -Title Title -Body Body -ActiveDuration 2 -DurationUnit Hours } | Should -Throw '*SQL unavailable*', /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastAdmin.Tests.ps1:60
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastAdmin.Tests.ps1:60</stack-trace>
+                </failure>
+              </test-case>
+              <test-case description="returns recursive AD computer imports as objects and forwards SearchBase and Tag" name="ToastAdmin GUI functions.returns recursive AD computer imports as objects and forwards SearchBase and Tag" time="0.5078" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="removes tag memberships for computers no longer in the AD group" name="ToastAdmin GUI functions.removes tag memberships for computers no longer in the AD group" time="0.1658" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="cleans up an empty AD group through the module without importing computers" name="ToastAdmin GUI functions.cleans up an empty AD group through the module without importing computers" time="0.1506" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="propagates AD lookup failures without removing any memberships or clients" name="ToastAdmin GUI functions.propagates AD lookup failures without removing any memberships or clients" time="0.1156" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="forwards import WhatIf without writing SQL" name="ToastAdmin GUI functions.forwards import WhatIf without writing SQL" time="0.1287" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="forwards OU filters and propagates invalid AD selections before writes" name="ToastAdmin GUI functions.forwards OU filters and propagates invalid AD selections before writes" time="0.1476" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastLogging.Tests.ps1" executed="True" result="Ignored" success="True" time="0.3159" asserts="0" description="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastLogging.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="ToastLogging module" executed="True" result="Ignored" success="True" time="0.2806" asserts="0" description="ToastLogging module">
+            <results>
+              <test-case description="uses the Windows Temp root for all log paths" name="ToastLogging module.uses the Windows Temp root for all log paths" time="0.0034" asserts="0" success="False" result="Ignored" executed="False" />
+              <test-case description="uses the shared root without provisioning directories or changing permissions" name="ToastLogging module.uses the shared root without provisioning directories or changing permissions" time="0.1072" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="creates the log and lock directly in an existing directory without pre-provisioned files" name="ToastLogging module.creates the log and lock directly in an existing directory without pre-provisioned files" time="0.0586" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="writes CMTrace-compatible entries with timezone, level, PID, run ID and MessageId" name="ToastLogging module.writes CMTrace-compatible entries with timezone, level, PID, run ID and MessageId" time="0.0124" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="serializes repeated failures and logs recovery" name="ToastLogging module.serializes repeated failures and logs recovery" time="0.0412" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="rotates at the configured size and retains no more than five archives" name="ToastLogging module.rotates at the configured size and retains no more than five archives" time="0.0484" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1" executed="True" result="Failure" success="False" time="25.4216" asserts="0" description="/home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="ToastSql module" executed="True" result="Failure" success="False" time="25.2498" asserts="0" description="ToastSql module">
+            <results>
+              <test-suite type="TestFixture" name="ToastSql module.SQL configuration and parameters" executed="True" result="Success" success="True" time="1.1933" asserts="0" description="ToastSql module.SQL configuration and parameters">
+                <results>
+                  <test-case description="validates static config and resolves the computer name" name="ToastSql module.SQL configuration and parameters.validates static config and resolves the computer name" time="0.0396" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="supports integrated authentication and explicit SQL credential forms" name="ToastSql module.SQL configuration and parameters.supports integrated authentication and explicit SQL credential forms" time="0.6231" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="validates nullable client names collections and required empty settings" name="ToastSql module.SQL configuration and parameters.validates nullable client names collections and required empty settings" time="0.0355" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="uses typed nullable parameters and UTC datetime2 values" name="ToastSql module.SQL configuration and parameters.uses typed nullable parameters and UTC datetime2 values" time="0.1227" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="normalizes queue result shapes and rejects missing identifiers" name="ToastSql module.SQL configuration and parameters.normalizes queue result shapes and rejects missing identifiers" time="0.0379" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.repeat settings" executed="True" result="Success" success="True" time="1.2642" asserts="0" description="ToastSql module.repeat settings">
+                <results>
+                  <test-case description="keeps one-time messages unchanged when repeat settings are omitted" name="ToastSql module.repeat settings.keeps one-time messages unchanged when repeat settings are omitted" time="0.0086" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="normalizes minute-based repeats to seconds" name="ToastSql module.repeat settings.normalizes minute-based repeats to seconds" time="0.0073" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="preserves second-based repeats unchanged" name="ToastSql module.repeat settings.preserves second-based repeats unchanged" time="0.0072" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects repeat counts without an interval" name="ToastSql module.repeat settings.rejects repeat counts without an interval" time="0.0065" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects interval-based repeats without a repeat count" name="ToastSql module.repeat settings.rejects interval-based repeats without a repeat count" time="0.0065" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects repeat counts smaller than two" name="ToastSql module.repeat settings.rejects repeat counts smaller than two" time="0.007" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects multiple repeat interval units at the same time" name="ToastSql module.repeat settings.rejects multiple repeat interval units at the same time" time="0.0081" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects oversized repeat intervals in minutes" name="ToastSql module.repeat settings.rejects oversized repeat intervals in minutes" time="0.0095" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.explicit expiry settings" executed="True" result="Success" success="True" time="1.4647" asserts="0" description="ToastSql module.explicit expiry settings">
+                <results>
+                  <test-case description="converts zoned strings and DateTimeOffset to UTC datetime for SQL" name="ToastSql module.explicit expiry settings.converts zoned strings and DateTimeOffset to UTC datetime for SQL" time="0.0506" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="requires exactly one expiry choice and both duration fields" name="ToastSql module.explicit expiry settings.requires exactly one expiry choice and both duration fields" time="0.0277" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects unzoned ambiguous invalid and nonfuture absolute dates" name="ToastSql module.explicit expiry settings.rejects unzoned ambiguous invalid and nonfuture absolute dates" time="0.0559" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="passes positive integer duration units through without calculating client expiry" name="ToastSql module.explicit expiry settings.passes positive integer duration units through without calculating client expiry" time="0.0605" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.single-button plain-text rendering" executed="True" result="Success" success="True" time="6.9929" asserts="0" description="ToastSql module.single-button plain-text rendering">
+                <results>
+                  <test-case description="exports no obsolete feature helpers and exposes no obsolete sender options" name="ToastSql module.single-button plain-text rendering.exports no obsolete feature helpers and exposes no obsolete sender options" time="0.2551" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="defaults and validates the only button label" name="ToastSql module.single-button plain-text rendering.defaults and validates the only button label" time="0.0144" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="recognizes only explicit clicked button text and never timeout or ambiguous results" name="ToastSql module.single-button plain-text rendering.recognizes only explicit clicked button text and never timeout or ambiguous results" time="0.0368" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="passes an independent title subtitle body and exactly one button" name="ToastSql module.single-button plain-text rendering.passes an independent title subtitle body and exactly one button" time="0.0824" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="neutralizes toolkit bracket markup and links in every message field" name="ToastSql module.single-button plain-text rendering.neutralizes toolkit bracket markup and links in every message field" time="0.0251" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="preserves subtitle for older prompt variants and surfaces display errors" name="ToastSql module.single-button plain-text rendering.preserves subtitle for older prompt variants and surfaces display errors" time="4.8112" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="stops on nonterminating toolkit errors and prevents toolkit timeout exits" name="ToastSql module.single-button plain-text rendering.stops on nonterminating toolkit errors and prevents toolkit timeout exits" time="0.0203" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="fails closed for missing acknowledgement support and expired rows after dependency loading" name="ToastSql module.single-button plain-text rendering.fails closed for missing acknowledgement support and expired rows after dependency loading" time="0.2789" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.local toolkit dependency integrity" executed="True" result="Success" success="True" time="7.5511" asserts="0" description="ToastSql module.local toolkit dependency integrity">
+                <results>
+                  <test-case description="requires a local dependency path when toolkit commands are unavailable" name="ToastSql module.local toolkit dependency integrity.requires a local dependency path when toolkit commands are unavailable" time="0.0159" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="imports a packaged toolkit by folder or manifest without network installation" name="ToastSql module.local toolkit dependency integrity.imports a packaged toolkit by folder or manifest without network installation" time="0.5358" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.SYSTEM dialog session handling" executed="True" result="Success" success="True" time="7.8159" asserts="0" description="ToastSql module.SYSTEM dialog session handling">
+                <results>
+                  <test-case description="waits for the bridged dialog and recognizes only the acknowledgement" name="ToastSql module.SYSTEM dialog session handling.waits for the bridged dialog and recognizes only the acknowledgement" time="0.061" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="does not initialize or display without an active user and retries after logon" name="ToastSql module.SYSTEM dialog session handling.does not initialize or display without an active user and retries after logon" time="0.0358" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refreshes the selected session after user switching between dialogs" name="ToastSql module.SYSTEM dialog session handling.refreshes the selected session after user switching between dialogs" time="0.0379" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="postpones when the user logs off or changes session during selection" name="ToastSql module.SYSTEM dialog session handling.postpones when the user logs off or changes session during selection" time="0.0374" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="surfaces session enumeration and initialization failures without displaying" name="ToastSql module.SYSTEM dialog session handling.surfaces session enumeration and initialization failures without displaying" time="0.0264" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects the legacy prompt and missing session bridge APIs for SYSTEM" name="ToastSql module.SYSTEM dialog session handling.rejects the legacy prompt and missing session bridge APIs for SYSTEM" time="0.0533" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.SYSTEM scheduled task registration" executed="True" result="Success" success="True" time="8.0242" asserts="0" description="ToastSql module.SYSTEM scheduled task registration">
+                <results>
+                  <test-case description="registers SYSTEM without a password with startup and all-user logon triggers" name="ToastSql module.SYSTEM scheduled task registration.registers SYSTEM without a password with startup and all-user logon triggers" time="0.137" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="preserves an explicitly supplied task name" name="ToastSql module.SYSTEM scheduled task registration.preserves an explicitly supplied task name" time="0.0331" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects missing relative or quoted paths before registering a privileged task" name="ToastSql module.SYSTEM scheduled task registration.rejects missing relative or quoted paths before registering a privileged task" time="0.0344" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.machine-wide registry read state" executed="True" result="Ignored" success="True" time="8.7312" asserts="0" description="ToastSql module.machine-wide registry read state">
+                <results>
+                  <test-case description="uses HKLM and isolates database server computer and port with case normalization" name="ToastSql module.machine-wide registry read state.uses HKLM and isolates database server computer and port with case normalization" time="0.5535" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="round trips atomic JSON registry state" name="ToastSql module.machine-wide registry read state.round trips atomic JSON registry state" time="0.0751" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="defaults missing state and rejects corrupt or inaccessible state" name="ToastSql module.machine-wide registry read state.defaults missing state and rejects corrupt or inaccessible state" time="0.0334" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="requires administrator provisioning and never creates registry keys as the user" name="ToastSql module.machine-wide registry read state.requires administrator provisioning and never creates registry keys as the user" time="0.0258" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects writes outside a hashed HKLM read-state scope" name="ToastSql module.machine-wide registry read state.rejects writes outside a hashed HKLM read-state scope" time="0.0103" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="opens a writable handle in the 64-bit registry view with only SetValue rights" name="ToastSql module.machine-wide registry read state.opens a writable handle in the 64-bit registry view with only SetValue rights" time="0.0051" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="persists and updates values through a real SetValue-only registry handle" name="ToastSql module.machine-wide registry read state.persists and updates values through a real SetValue-only registry handle" time="0.0009" asserts="0" success="False" result="Ignored" executed="False" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.machine-wide read-state provisioning" executed="True" result="Ignored" success="True" time="8.7724" asserts="0" description="ToastSql module.machine-wide read-state provisioning">
+                <results>
+                  <test-case description="requires elevation and 64-bit provisioning and guards the client registry view" name="ToastSql module.machine-wide read-state provisioning.requires elevation and 64-bit provisioning and guards the client registry view" time="0.0196" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="changes ACL only on the configured hash scope, preserving existing values" name="ToastSql module.machine-wide read-state provisioning.changes ACL only on the configured hash scope, preserving existing values" time="0.0099" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="limits interactive rights to reading and setting values on the protected scope" name="ToastSql module.machine-wide read-state provisioning.limits interactive rights to reading and setting values on the protected scope" time="0.0044" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="constructs the expected Windows ACL" name="ToastSql module.machine-wide read-state provisioning.constructs the expected Windows ACL" time="0.0009" asserts="0" success="False" result="Ignored" executed="False" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.machine-wide Windows mutex" executed="True" result="Ignored" success="True" time="8.7754" asserts="0" description="ToastSql module.machine-wide Windows mutex">
+                <results>
+                  <test-case description="opens a shared Windows mutex with only synchronize and modify rights" name="ToastSql module.machine-wide Windows mutex.opens a shared Windows mutex with only synchronize and modify rights" time="0.0009" asserts="0" success="False" result="Ignored" executed="False" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.machine-wide polling concurrency" executed="True" result="Success" success="True" time="8.8515" asserts="0" description="ToastSql module.machine-wide polling concurrency">
+                <results>
+                  <test-case description="skips a busy machine scope and uses the same lock for all users" name="ToastSql module.machine-wide polling concurrency.skips a busy machine scope and uses the same lock for all users" time="0.0549" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="releases the machine lock when polling fails" name="ToastSql module.machine-wide polling concurrency.releases the machine lock when polling fails" time="0.019" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.read-only client polling and expiry boundaries" executed="True" result="Success" success="True" time="24.6228" asserts="0" description="ToastSql module.read-only client polling and expiry boundaries">
+                <results>
+                  <test-case description="suppresses an acknowledged one-time message without database writes" name="ToastSql module.read-only client polling and expiry boundaries.suppresses an acknowledged one-time message without database writes" time="0.0796" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="persists independent repeat schedules and stops after the total" name="ToastSql module.read-only client polling and expiry boundaries.persists independent repeat schedules and stops after the total" time="0.0518" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="never acknowledges timeout null unknown or removed action outcomes" name="ToastSql module.read-only client polling and expiry boundaries.never acknowledges timeout null unknown or removed action outcomes" time="0.0863" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="keeps acknowledgement state authoritative when local logging fails" name="ToastSql module.read-only client polling and expiry boundaries.keeps acknowledgement state authoritative when local logging fails" time="15.1573" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="logs display and acknowledgement timestamps with the refreshed message text only once" name="ToastSql module.read-only client polling and expiry boundaries.logs display and acknowledgement timestamps with the refreshed message text only once" time="0.0528" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="does not log an acknowledgement for timeout or failed display" name="ToastSql module.read-only client polling and expiry boundaries.does not log an acknowledgement for timeout or failed display" time="0.0636" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="leaves render failures unread and continues with subsequent messages" name="ToastSql module.read-only client polling and expiry boundaries.leaves render failures unread and continues with subsequent messages" time="0.0293" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rechecks SQL membership cancellation and expiry for every queued message" name="ToastSql module.read-only client polling and expiry boundaries.rechecks SQL membership cancellation and expiry for every queued message" time="0.0224" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="treats SQL datetime2 as UTC and expires exactly at the boundary" name="ToastSql module.read-only client polling and expiry boundaries.treats SQL datetime2 as UTC and expires exactly at the boundary" time="0.0169" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="skips a later queued row that expires while an earlier prompt blocks" name="ToastSql module.read-only client polling and expiry boundaries.skips a later queued row that expires while an earlier prompt blocks" time="0.0264" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="checks expiry again after persistence immediately before displaying" name="ToastSql module.read-only client polling and expiry boundaries.checks expiry again after persistence immediately before displaying" time="0.0139" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="displays only the refreshed SQL row and ignores stale queued content" name="ToastSql module.read-only client polling and expiry boundaries.displays only the refreshed SQL row and ignores stale queued content" time="0.0201" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="finds unread messages beyond twenty-five suppressed SQL DataTable rows" name="ToastSql module.read-only client polling and expiry boundaries.finds unread messages beyond twenty-five suppressed SQL DataTable rows" time="0.1179" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="fails visibly on registry errors before or after acknowledgement" name="ToastSql module.read-only client polling and expiry boundaries.fails visibly on registry errors before or after acknowledgement" time="0.0297" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.sender SQL contract" executed="True" result="Failure" success="False" time="24.9168" asserts="0" description="ToastSql module.sender SQL contract">
+                <results>
+                  <test-case description="sends the current Windows identity and queue parameters and converts absolute expiry to UTC" name="ToastSql module.sender SQL contract.sends the current Windows identity and queue parameters and converts absolute expiry to UTC" time="0.0598" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>PlatformNotSupportedException: Windows Principal functionality is not supported on this platform.
+MethodInvocationException: Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."</message>
+                      <stack-trace>at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1022</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="skips only the TCP precheck when disabled and still queues through SQL" name="ToastSql module.sender SQL contract.skips only the TCP precheck when disabled and still queues through SQL" time="0.0426" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>PlatformNotSupportedException: Windows Principal functionality is not supported on this platform.
+MethodInvocationException: Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."</message>
+                      <stack-trace>at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1035</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="returns only a structured queue result when PassThru is requested" name="ToastSql module.sender SQL contract.returns only a structured queue result when PassThru is requested" time="0.0498" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>PlatformNotSupportedException: Windows Principal functionality is not supported on this platform.
+MethodInvocationException: Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."</message>
+                      <stack-trace>at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1043</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="enables the TCP precheck explicitly and stops before SQL on failure" name="ToastSql module.sender SQL contract.enables the TCP precheck explicitly and stops before SQL on failure" time="0.0397" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="surfaces SQL failures even when the TCP precheck is disabled" name="ToastSql module.sender SQL contract.surfaces SQL failures even when the TCP precheck is disabled" time="0.0354" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>Expected an exception with message like '*SQL authentication or TLS failed*' to be thrown, but the message was 'Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."'. from /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82 char:1
+    + $domainUser = [System.Security.Principal.WindowsIdentity]::GetCurrent …
+    + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~</message>
+                      <stack-trace>at { &amp; "$PSScriptRoot/../src/Server/Send-ToastMessage.ps1" -ConfigPath admin.psd1 -GroupName IT -Title Title -Body Body -ActiveDuration 2 -DurationUnit Hours -CheckSqlPort:$false } | Should -Throw '*SQL authentication or TLS failed*', /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1059
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1059</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="passes duration calculation to SQL and preserves custom label and repeats" name="ToastSql module.sender SQL contract.passes duration calculation to SQL and preserves custom label and repeats" time="0.0351" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>PlatformNotSupportedException: Windows Principal functionality is not supported on this platform.
+MethodInvocationException: Exception calling "GetCurrent" with "0" argument(s): "Windows Principal functionality is not supported on this platform."</message>
+                      <stack-trace>at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/src/Server/Send-ToastMessage.ps1:82
+at &lt;ScriptBlock&gt;, /home/runner/work/AppDeployToolkit-MessengerTool/AppDeployToolkit-MessengerTool/tests/ToastSql.Tests.ps1:1065</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="rejects missing expiry before contacting SQL" name="ToastSql module.sender SQL contract.rejects missing expiry before contacting SQL" time="0.0292" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.AD computer import" executed="True" result="Success" success="True" time="25.1959" asserts="0" description="ToastSql module.AD computer import">
+                <results>
+                  <test-case description="uses OU and AD filter and parameterized idempotent membership inserts" name="ToastSql module.AD computer import.uses OU and AD filter and parameterized idempotent membership inserts" time="0.0551" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="supports WhatIf without database writes" name="ToastSql module.AD computer import.supports WhatIf without database writes" time="0.0474" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="imports recursive group computers while excluding noncomputer members" name="ToastSql module.AD computer import.imports recursive group computers while excluding noncomputer members" time="0.0477" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="rejects custom filters with group membership selection" name="ToastSql module.AD computer import.rejects custom filters with group membership selection" time="0.0423" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="validates all computer names and tags before writes" name="ToastSql module.AD computer import.validates all computer names and tags before writes" time="0.0846" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="TestFixture" name="ToastSql module.first-install SQL contracts" executed="True" result="Success" success="True" time="25.2475" asserts="0" description="ToastSql module.first-install SQL contracts">
+                <results>
+                  <test-case description="includes optional template metadata in the schema and maintenance queries" name="ToastSql module.first-install SQL contracts.includes optional template metadata in the schema and maintenance queries" time="0.0074" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="stores and returns a validated button text for templates" name="ToastSql module.first-install SQL contracts.stores and returns a validated button text for templates" time="0.0057" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="creates only the supported tables and no obsolete runtime contracts" name="ToastSql module.first-install SQL contracts.creates only the supported tables and no obsolete runtime contracts" time="0.012" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="polls with SELECT only and returns the exact read-only client fields" name="ToastSql module.first-install SQL contracts.polls with SELECT only and returns the exact read-only client fields" time="0.0136" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="validates mutually exclusive expiration and calculates durations from the insertion UTC clock" name="ToastSql module.first-install SQL contracts.validates mutually exclusive expiration and calculates durations from the insertion UTC clock" time="0.0072" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="keeps user task scheduling non-elevated and client database access read-only" name="ToastSql module.first-install SQL contracts.keeps user task scheduling non-elevated and client database access read-only" time="0.0038" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-case description="does not export removed image-handling functions" name="ToastSql module.does not export removed image-handling functions" time="0.0531" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="builds a valid SQL connection string for integrated security" name="ToastSql module.builds a valid SQL connection string for integrated security" time="0.2234" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="builds a valid SQL connection string for SQL credential auth" name="ToastSql module.builds a valid SQL connection string for SQL credential auth" time="0.0302" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="rejects non-boolean connection flags when building a connection string" name="ToastSql module.rejects non-boolean connection flags when building a connection string" time="0.0126" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="rejects an unreachable SQL port" name="ToastSql module.rejects an unreachable SQL port" time="0.0091" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>
