@@ -15,6 +15,8 @@ Script-based, group-targeted notifications from SQL Server to interactive Window
 
 The scripts use the modules in `src\Module` and the checked-in AppDeployToolkit dependency. SQL installation scripts are in `sql`. See [database maintenance](sql/Database-Maintenance.md) for operational SQL queries.
 
+For an independent SQL Server REST API example callable from PowerShell, see [SQL Web API example](examples/sql-web-api/README.md). It does not replace the toolkit's direct SQL connection.
+
 ## Requirements
 
 - 64-bit Windows with 64-bit Windows PowerShell 5.1 or PowerShell 7.
