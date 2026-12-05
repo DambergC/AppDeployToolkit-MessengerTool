@@ -1,0 +1,53 @@
+{
+  "data-source": {
+    "database-type": "mssql",
+    "connection-string": "@env('SQL_API_CONNECTION_STRING')"
+  },
+  "runtime": {
+    "rest": {
+      "enabled": true,
+      "path": "/api"
+    },
+    "graphql": {
+      "enabled": false
+    },
+    "host": {
+      "mode": "production",
+      "authentication": {
+        "provider": "Unauthenticated"
+      }
+    }
+  },
+  "entities": {
+    "ExampleRead": {
+      "source": {
+        "type": "stored-procedure",
+        "object": "dbo.usp_ExampleApiRead"
+      },
+      "rest": {
+        "methods": ["GET"]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": ["execute"]
+        }
+      ]
+    },
+    "ExampleWrite": {
+      "source": {
+        "type": "stored-procedure",
+        "object": "dbo.usp_ExampleApiWrite"
+      },
+      "rest": {
+        "methods": ["POST"]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": ["execute"]
+        }
+      ]
+    }
+  }
+}

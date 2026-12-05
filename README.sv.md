@@ -6,6 +6,8 @@ Gruppbaserade meddelanden från SQL Server till interaktiva Windows-sessioner. A
 
 SQL-frågor för löpande administration finns i [Underhåll av databasen](sql/Database-Maintenance.md).
 
+Ett fristående exempel på SQL Server REST API för PowerShell finns i [SQL Web API example](examples/sql-web-api/README.md) (på engelska). Det ersätter inte verktygets direkta SQL-anslutning.
+
 ## Förutsättningar
 
 - 64-bitars Windows och 64-bitars Windows PowerShell 5.1 eller PowerShell 7. Det medföljande PSAppDeployToolkit-manifestet kräver minst Windows PowerShell 5.1.14393.0.
