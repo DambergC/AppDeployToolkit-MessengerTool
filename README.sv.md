@@ -186,6 +186,22 @@ Utelämna repetitionsparametrar för engångsvisning. Vid behov kan **antingen**
 
 `Send-ToastMessage.ps1` kontrollerar som standard TCP-åtkomst till SQL-porten före köning. Ange `-CheckSqlPort:$false` för att hoppa över förkontrollen eller `-CheckSqlPort:$true` för att uttryckligen aktivera den. Detta är inte ICMP-ping. SQL-anslutning, autentisering, TLS-validering och ordinarie felhantering krävs även när förkontrollen är avstängd. Klienten och AD-importen ansluter redan direkt till SQL utan denna förkontroll.
 
+### WPF-gränssnitt för meddelanden
+
+Starta på administrationsdatorn i en interaktiv **64-bitars Windows PowerShell 5.1 eller PowerShell 7** med STA:
+
+```powershell
+powershell.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
+# PowerShell 7:
+pwsh.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
+```
+
+Standardkonfigurationen är `config\admin.local.psd1`. Välj en annan fil med `-ConfigPath` eller **Browse**. Ange ett befintligt **SQL-gruppnamn** (inte ett AD-DN), titel och meddelande. Underrubrik och knapptext är valfria; blank knapptext ger `Stäng`. Välj varaktighet eller en framtida ISO 8601-tidpunkt med `Z`/tidszonsförskjutning. Repetitioner anges i sekunder eller minuter med totalt minst två kvitteringar, inklusive den första.
+
+Välj **Queue message** och bekräfta grupp och konfigurationsfil. Formuläret valideras före anslutning och förblir responsivt medan det befintliga sändarskriptet köar meddelandet. Resultatet visar meddelande-ID eller fel. Inmatning och stängning spärras under köningen för att undvika parallella sändningar. SQL-portkontrollen är påslagen som standard; avstängning kringgår inte autentisering eller TLS. Att bara öppna fönstret ansluter inte till SQL.
+
+Samma SQL-behörigheter och skyddade administratörskonfiguration krävs som för skriptet. AD-modulen och klientens toolkit behövs inte enbart för köning. Behåll XAML-filen bredvid startskriptet samt syskonkatalogen `src\Module` och serverskripten. Köning bekräftar inte leverans. Vid osäkert resultat: kontrollera serverloggen och SQL-kön före nytt försök för att undvika dubbletter.
+
 ## 5. Starta och verifiera klienten
 
 Provisionera först lässtatus på varje klientdator i **64-bitars PowerShell som administratör**, efter att klientkonfigurationen har färdigställts:

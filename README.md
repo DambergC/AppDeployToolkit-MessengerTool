@@ -8,6 +8,7 @@ Script-based, group-targeted notifications from SQL Server to interactive Window
 
 - `src\Server\Import-ToastADComputers.ps1` imports computers selected by an AD filter, OU, or group. Group selections synchronize membership; `-WhatIf` previews SQL changes.
 - `src\Server\Send-ToastMessage.ps1` queues plain-text messages with an expiry and optional repeat settings.
+- `src\Server\Start-ToastMessageGui.ps1` opens a WPF message composer using the same sender.
 - `src\Client\Start-ToastClient.ps1` polls for eligible messages. Use `-Once` for a single pass or `-PollSeconds` to set the polling interval. `-DebugLogging` enables additional diagnostics.
 - `deploy\Initialize-ToastReadState.ps1` provisions local read-state storage on each client.
 - `deploy\Register-ToastClientTask.ps1` registers the client as a scheduled task, either as SYSTEM or as the interactive user.
@@ -69,6 +70,22 @@ $clientConfig = Join-Path $root 'config\config.psd1'
 ```
 
 `ActiveDuration` must be a positive integer and be paired with `DurationUnit` (`Days`, `Hours`, or `Minutes`). Alternatively, use `ExpiresUtc` with a timestamp that includes a timezone. The two expiry modes cannot be combined. Queueing a message confirms only that it was queued, not that it was delivered or acknowledged.
+
+## WPF message composer
+
+On the administration computer, launch the GUI in an interactive **64-bit Windows PowerShell 5.1 or PowerShell 7** session with STA enabled:
+
+```powershell
+powershell.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
+# PowerShell 7:
+pwsh.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
+```
+
+The initial configuration is `config\admin.local.psd1`; override it with `-ConfigPath` or use **Browse**. Enter an existing **SQL notification group name** (not an AD distinguished name), title, and message. Subtitle and acknowledgement button text are optional; blank button text uses `Stäng`. Choose a duration or a future ISO 8601 timestamp with `Z`/timezone offset. Optional repeats use seconds or minutes and a total acknowledgement count of at least two, including the first display.
+
+Select **Queue message** and confirm the target group and configuration. The form validates input before connecting, stays responsive while the existing sender runs, and displays the returned message ID or error. Inputs and closing are disabled during queueing to prevent overlapping submissions. The SQL TCP precheck is enabled by default; disabling it does not bypass authentication or TLS. No SQL connection is made just by opening the window.
+
+The GUI needs the same SQL permissions and protected administrator configuration as the command-line sender; it does not require the client toolkit or AD module just to queue a message. Deploy the XAML file beside the launcher and keep the sibling `src\Module` and server scripts together. Queue success is not delivery confirmation. If the operation fails after SQL may have accepted it, inspect the server log and queue before retrying to avoid duplicates.
 
 ## Logs
 
