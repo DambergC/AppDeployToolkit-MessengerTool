@@ -50,7 +50,7 @@ if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
         Join-Path $PSScriptRoot '..\..\config\admin.local.psd1'
     }
 }
-$state = @{ Worker = $null; Pending = $null; Operation = $null }
+$state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $false; OpenGroups = $false }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
 $adUsersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdUsers.psm1'
@@ -65,6 +65,7 @@ function Set-ToastGuiConfigControls {
     $controls.TrustServerCertificate.IsChecked = $Settings.TrustServerCertificate
     $controls.BackgroundColor.Text = $Settings.BackgroundColor
     $controls.AccentColor.Text = $Settings.AccentColor
+    $controls.AdGroupsOu.Text = $Settings.AdGroupsOu
     $window.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($Settings.BackgroundColor)
     $controls.Queue.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($Settings.AccentColor)
     $color = $window.Background.Color
@@ -77,6 +78,8 @@ function Set-ToastGuiConfigControls {
 
 $controls.ConfigPath.Add_TextChanged({
     $controls.Messages.ItemsSource = $null
+    $controls.AdGroups.ItemsSource = $null
+    $state.GroupsLoaded = $false
 })
 $controls.ConfigPath.Text = $ConfigPath
 if ([IO.Path]::GetExtension($ConfigPath) -eq '.xml') {
@@ -99,6 +102,9 @@ $controls.Browse.Add_Click({
                 $settings = Import-ToastGuiConfig -Path $dialog.FileName
                 Set-ToastGuiConfigControls -Settings $settings
             }
+            else {
+                $controls.AdGroupsOu.Text = ''
+            }
             $controls.ConfigPath.Text = $dialog.FileName
             $controls.Status.Text = "Active configuration: $($dialog.FileName)"
         }
@@ -111,7 +117,7 @@ $controls.SaveSettings.Add_Click({
     try {
         $settings = ConvertTo-ToastGuiConfig -SqlServer $controls.SqlServer.Text -SqlDatabase $controls.SqlDatabase.Text `
             -SqlPort $controls.SqlPort.Text -BackgroundColor $controls.BackgroundColor.Text -AccentColor $controls.AccentColor.Text `
-            -TrustServerCertificate ([bool]$controls.TrustServerCertificate.IsChecked)
+            -TrustServerCertificate ([bool]$controls.TrustServerCertificate.IsChecked) -AdGroupsOu $controls.AdGroupsOu.Text
         $dialog = [Microsoft.Win32.SaveFileDialog]::new()
         $dialog.Title = 'Save GUI configuration'
         $dialog.Filter = 'GUI XML (*.xml)|*.xml'
@@ -218,17 +224,39 @@ $controls.DeleteMessage.Add_Click({
     }
 })
 
-$controls.SearchAdGroups.Add_Click({
+function Start-ToastGuiGroupSearch {
+    param([bool]$OpenDropdown)
     if ($null -ne $state.Worker) { return }
     $controls.AdGroups.ItemsSource = $null
+    $state.GroupsLoaded = $false
+    $state.OpenGroups = $OpenDropdown
     try {
         $controls.Status.Text = 'Searching Active Directory. Please wait...'
         Start-ToastGuiWorker -Operation 'FindGroups' -ModulePath $adUsersModulePath `
-            -Parameters @{ Name = $controls.AdGroupSearch.Text }
+            -Parameters @{ Name = $controls.AdGroupSearch.Text; SearchBase = $controls.AdGroupsOu.Text }
     }
     catch {
+        $state.OpenGroups = $false
         $controls.Status.Text = "Could not start AD group search: $($_.Exception.Message)"
     }
+}
+
+$controls.AdGroupsOu.Add_TextChanged({
+    $controls.AdGroups.ItemsSource = $null
+    $state.GroupsLoaded = $false
+})
+$controls.AdGroupSearch.Add_TextChanged({
+    $controls.AdGroups.ItemsSource = $null
+    $state.GroupsLoaded = $false
+})
+$controls.AdGroups.Add_DropDownOpened({
+    if (-not $state.GroupsLoaded) {
+        $controls.AdGroups.IsDropDownOpen = $false
+        Start-ToastGuiGroupSearch -OpenDropdown $true
+    }
+})
+$controls.SearchAdGroups.Add_Click({
+    Start-ToastGuiGroupSearch -OpenDropdown $false
 })
 
 $controls.ImportUsers.Add_Click({
@@ -324,6 +352,7 @@ $timer.Add_Tick({
         }
         elseif ($state.Operation -eq 'FindGroups') {
             $controls.AdGroups.ItemsSource = $results
+            $state.GroupsLoaded = $true
             $controls.Status.Text = "Found $($results.Count) AD group(s) (maximum 200). Select one to import."
         }
         elseif ($state.Operation -eq 'ImportUsers') {
@@ -348,6 +377,7 @@ $timer.Add_Tick({
             $controls.Status.Text = "Deletion failed or its outcome is unknown: $($_.Exception.Message)`nRefresh the list before retrying."
         }
         elseif ($state.Operation -eq 'FindGroups') {
+            $state.OpenGroups = $false
             $controls.Status.Text = "Could not browse AD groups: $($_.Exception.Message)"
         }
         else {
@@ -361,6 +391,10 @@ $timer.Add_Tick({
         $state.Operation = $null
         $controls.Tabs.IsEnabled = $true
         $controls.Close.IsEnabled = $true
+        if ($state.OpenGroups) {
+            $state.OpenGroups = $false
+            $controls.AdGroups.IsDropDownOpen = $true
+        }
     }
 })
 
