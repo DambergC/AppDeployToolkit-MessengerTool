@@ -26,17 +26,29 @@ function Import-ToastADComputers {
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [Parameter(Mandatory)][ValidateLength(1,128)][string]$GroupName,
-        [Parameter(Mandatory)][string]$SearchBase
+        [ValidateSet('Group','Search')][string]$Mode = 'Group',
+        [AllowEmptyString()][string]$SearchBase = '',
+        [ValidateNotNullOrEmpty()][string]$Filter = '*'
     )
 
     $GroupName = $GroupName.Trim()
     if ([string]::IsNullOrWhiteSpace($GroupName)) { throw 'Enter a SQL notification group name.' }
-    if ([string]::IsNullOrWhiteSpace($SearchBase)) { throw 'Select an AD group.' }
+    if ([string]::IsNullOrWhiteSpace($Filter)) { throw 'Enter an AD computer filter.' }
+    $SearchBase = $SearchBase.Trim()
     Import-Module ActiveDirectory -ErrorAction Stop
-    $group = Get-ADGroup -Identity $SearchBase -ErrorAction Stop
-    $members = @(Get-ADGroupMember -Identity $group.DistinguishedName -Recursive -ErrorAction Stop |
-        Where-Object { $_.ObjectClass -eq 'computer' } | Sort-Object Name -Unique)
-    if ($members.Count -eq 0) { throw 'The AD group contains no computers; nothing was imported.' }
+    if ($Mode -eq 'Group') {
+        if ([string]::IsNullOrWhiteSpace($SearchBase)) { throw 'Select an AD group.' }
+        if ($Filter -ne '*') { throw 'A filter cannot be used with an AD group.' }
+        $group = Get-ADGroup -Identity $SearchBase -ErrorAction Stop
+        $members = @(Get-ADGroupMember -Identity $group.DistinguishedName -Recursive -ErrorAction Stop |
+            Where-Object { $_.ObjectClass -eq 'computer' } | Sort-Object Name -Unique)
+    }
+    else {
+        $parameters = @{ Filter = $Filter; ErrorAction = 'Stop' }
+        if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $parameters.SearchBase = $SearchBase }
+        $members = @(Get-ADComputer @parameters | Sort-Object Name -Unique)
+    }
+    if ($members.Count -eq 0) { throw 'The AD selection contains no computers; nothing was imported.' }
 
     $document = [System.Xml.XmlDocument]::new()
     $root = $document.CreateElement('computers')
