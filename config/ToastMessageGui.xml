@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ToastMessageGui version="1">
+  <SqlServer>cm01</SqlServer>
+  <SqlDatabase>ToastNotifications</SqlDatabase>
+  <SqlPort>1433</SqlPort>
+  <BackgroundColor>#F4F6F8</BackgroundColor>
+  <AccentColor>#145DA0</AccentColor>
+  <TrustServerCertificate>True</TrustServerCertificate>
+</ToastMessageGui>
