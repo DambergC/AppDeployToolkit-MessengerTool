@@ -168,8 +168,8 @@ Describe 'WPF composer layout' {
                             throw 'Message browser controls were not found.'
                         }
                         $tabs.SelectedIndex = 2
-                        if ($composer.FindName('AdGroups') -isnot [Windows.Controls.ComboBox] -or $null -eq $composer.FindName('ImportUsers')) {
-                            throw 'AD user import controls were not found.'
+                        if ($composer.FindName('AdGroups') -isnot [Windows.Controls.ComboBox] -or $null -eq $composer.FindName('ImportComputers')) {
+                            throw 'AD computer import controls were not found.'
                         }
                         $composer.FindName('AdGroups').ItemsSource = @([pscustomobject]@{ DistinguishedName = 'CN=Pilot,OU=Groups,DC=test' })
                         $composer.FindName('AdGroupsOu').Text = 'OU=Other,DC=test'

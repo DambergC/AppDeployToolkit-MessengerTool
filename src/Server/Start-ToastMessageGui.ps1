@@ -53,7 +53,7 @@ if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
 $state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $false; OpenGroups = $false }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
-$adUsersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdUsers.psm1'
+$adComputersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdComputers.psm1'
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [timespan]::FromMilliseconds(150)
 
@@ -172,7 +172,7 @@ function Start-ToastGuiWorker {
                 'Read' { Get-ToastQueuedMessage @Parameters }
                 'Delete' { Remove-ToastQueuedMessage @Parameters -Confirm:$false }
                 'FindGroups' { Find-ToastADGroup @Parameters }
-                'ImportUsers' { Import-ToastADUsers @Parameters }
+                'ImportComputers' { Import-ToastADComputers @Parameters }
                 default { throw "Unknown GUI operation: $Operation" }
             }
         }).AddArgument($Operation).AddArgument($ModulePath).AddArgument($Parameters)
@@ -259,7 +259,7 @@ $controls.SearchAdGroups.Add_Click({
     Start-ToastGuiGroupSearch -OpenDropdown $false
 })
 
-$controls.ImportUsers.Add_Click({
+$controls.ImportComputers.Add_Click({
     if ($null -ne $state.Worker) { return }
     $selected = $controls.AdGroups.SelectedItem
     $groupName = $controls.ImportGroupName.Text.Trim()
@@ -267,17 +267,17 @@ $controls.ImportUsers.Add_Click({
         $controls.Status.Text = 'Select an AD group and enter a SQL notification group name.'
         return
     }
-    $confirmation = "Import users recursively from '$($selected.DistinguishedName)' into SQL group '$groupName'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis adds memberships but does not enable user-targeted delivery."
-    if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm user import',
+    $confirmation = "Import computers recursively from '$($selected.DistinguishedName)' into SQL group '$groupName'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis adds memberships and does not remove existing members."
+    if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm computer import',
             [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question,
             [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) { return }
     try {
-        $controls.Status.Text = 'Importing AD users. Please wait...'
-        Start-ToastGuiWorker -Operation 'ImportUsers' -ModulePath $adUsersModulePath `
+        $controls.Status.Text = 'Importing AD computers. Please wait...'
+        Start-ToastGuiWorker -Operation 'ImportComputers' -ModulePath $adComputersModulePath `
             -Parameters @{ ConfigPath = $controls.ConfigPath.Text; GroupName = $groupName; SearchBase = $selected.DistinguishedName }
     }
     catch {
-        $controls.Status.Text = "Could not start user import: $($_.Exception.Message)"
+        $controls.Status.Text = "Could not start computer import: $($_.Exception.Message)"
     }
 })
 
@@ -355,11 +355,11 @@ $timer.Add_Tick({
             $state.GroupsLoaded = $true
             $controls.Status.Text = "Found $($results.Count) AD group(s) (maximum 200). Select one to import."
         }
-        elseif ($state.Operation -eq 'ImportUsers') {
-            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['UserCount']) {
-                throw 'SQL did not return a user import result.'
+        elseif ($state.Operation -eq 'ImportComputers') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['ComputerCount']) {
+                throw 'SQL did not return a computer import result.'
             }
-            $controls.Status.Text = "Imported $($results[0].UserCount) user(s) into '$($results[0].GroupName)'. User-targeted delivery is not supported."
+            $controls.Status.Text = "Imported $($results[0].ComputerCount) computer(s) into '$($results[0].GroupName)'."
         }
         if ($state.Worker.Streams.Warning.Count -gt 0) {
             $controls.Status.Text += "`nWarnings: $($state.Worker.Streams.Warning -join '; ')"
@@ -381,7 +381,7 @@ $timer.Add_Tick({
             $controls.Status.Text = "Could not browse AD groups: $($_.Exception.Message)"
         }
         else {
-            $controls.Status.Text = "User import failed or its outcome is unknown: $($_.Exception.Message)`nCheck SQL before retrying."
+            $controls.Status.Text = "Computer import failed or its outcome is unknown: $($_.Exception.Message)`nCheck SQL before retrying."
         }
     }
     finally {
