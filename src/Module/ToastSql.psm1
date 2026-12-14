@@ -799,9 +799,20 @@ function Import-ToastConfig {
     )
 
     try {
-        $config = Import-PowerShellDataFile -Path $Path -ErrorAction Stop
+        if ([IO.Path]::GetExtension($Path) -eq '.xml') {
+            Import-Module (Join-Path $PSScriptRoot 'ToastGuiConfig.psm1') -ErrorAction Stop
+            $config = Import-ToastGuiConfig -Path $Path
+        }
+        else {
+            $config = Import-PowerShellDataFile -Path $Path -ErrorAction Stop
+        }
     } catch {
-        throw "Failed to load config file '$Path': $($_.Exception.Message) PowerShell data files (.psd1) must contain only static values supported by Import-PowerShellDataFile. Replace dynamic expressions with static values."
+        $hint = if ([IO.Path]::GetExtension($Path) -eq '.xml') {
+            ' GUI XML must contain valid SQL and color settings.'
+        } else {
+            ' PowerShell data files (.psd1) must contain only static values supported by Import-PowerShellDataFile. Replace dynamic expressions with static values.'
+        }
+        throw "Failed to load config file '$Path': $($_.Exception.Message)$hint"
     }
 
     if ($config -isnot [System.Collections.IDictionary]) {

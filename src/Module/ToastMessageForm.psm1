@@ -38,8 +38,8 @@ function ConvertFrom-ToastMessageForm {
     )
 
     $resolvedConfig = Get-Item -LiteralPath $ConfigPath -ErrorAction Stop
-    if ($resolvedConfig.PSIsContainer -or $resolvedConfig.Extension -ne '.psd1') {
-        throw 'Select an administrator configuration .psd1 file.'
+    if ($resolvedConfig.PSIsContainer -or $resolvedConfig.Extension -notin @('.psd1', '.xml')) {
+        throw 'Select an administrator configuration .psd1 or GUI configuration .xml file.'
     }
 
     $group = $GroupName.Trim()

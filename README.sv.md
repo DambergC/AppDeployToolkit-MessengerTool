@@ -93,7 +93,7 @@ GO
 ```
 
 - `ToastClientReader`: `EXECUTE` på den SELECT-baserade `dbo.usp_GetPendingToast`; `INSERT`, `UPDATE` och `DELETE` nekas. Ingen klientregistrering eller skrivning till SQL.
-- `ToastMessageAdmin`: `EXECUTE` på `dbo.usp_QueueToastMessage`, `SELECT`/`INSERT` på de tre måltabellerna `ToastGroup`, `ToastClient`, `ToastClientGroup` samt `DELETE` på `ToastClient` och `ToastClientGroup` för AD-gruppsynkningen. Rollen har även `SELECT`/`INSERT`/`UPDATE`/`DELETE` på `dbo.ToastMessageTemplate` för mallhantering.
+- `ToastMessageAdmin`: `EXECUTE` på `dbo.usp_QueueToastMessage`, `SELECT`/`INSERT` på de tre måltabellerna `ToastGroup`, `ToastClient`, `ToastClientGroup` samt `DELETE` på `ToastClient` och `ToastClientGroup` för AD-gruppsynkningen. Rollen har även `SELECT` på `dbo.ToastMessage` för meddelandeläsning och `SELECT`/`INSERT`/`UPDATE`/`DELETE` på `dbo.ToastMessageTemplate` för mallhantering.
 
 För en redan installerad databas behöver DBA ge rollen borttagningsrättigheter i den valda applikationsdatabasen (kör inte om installationsskriptet):
 
@@ -196,9 +196,17 @@ powershell.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-Messenge
 pwsh.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
 ```
 
-Standardkonfigurationen är `config\admin.local.psd1`. Välj en annan fil med `-ConfigPath` eller **Browse**. Ange ett befintligt **SQL-gruppnamn** (inte ett AD-DN), titel och meddelande. Underrubrik och knapptext är valfria; blank knapptext ger `Stäng`. Välj varaktighet eller en framtida ISO 8601-tidpunkt med `Z`/tidszonsförskjutning. Repetitioner anges i sekunder eller minuter med totalt minst två kvitteringar, inklusive den första.
+Fliken **Configuration** väljer aktiv konfiguration för både sändning och läsning: antingen befintlig `.psd1` eller GUI:ts XML-fil. För XML, ange SQL-server, databas, TCP-port och fönster-/knappfärger (`#RRGGBB`) och välj **Save XML settings**. Sparningen aktiverar filen och ändrar endast administrationsgränssnittets färger, inte klientdialogerna; välj en knappfärg med god kontrast mot vit text. XML använder Windows-autentisering, krypterad SQL-anslutning med certifikatvalidering och 15 sekunders tidsgräns för anslutning och kommando. Inga lösenord sparas i XML. Använd `.psd1` för SQL-autentisering eller andra TLS-/timeoutinställningar.
 
-Välj **Queue message** och bekräfta grupp och konfigurationsfil. Formuläret valideras före anslutning och förblir responsivt medan det befintliga sändarskriptet köar meddelandet. Resultatet visar meddelande-ID eller fel. Inmatning och stängning spärras under köningen för att undvika parallella sändningar. SQL-portkontrollen är påslagen som standard; avstängning kringgår inte autentisering eller TLS. Att bara öppna fönstret ansluter inte till SQL.
+Den föreslagna XML-filen `%LOCALAPPDATA%\ToastMessageGui.xml` laddas automatiskt vid start om den finns; annars används `config\admin.local.psd1`. Ange en annan fil med `-ConfigPath` eller **Browse**. **Browse** läser även in XML-inställningarna och färgerna; manuell ändring av sökvägen fyller inte i fälten. Skydda båda konfigurationsformaten mot obehöriga ändringar och distribuera dem inte till klienter.
+
+På **Create message**, ange ett befintligt **SQL-gruppnamn** (inte ett AD-DN), titel och meddelande. Underrubrik och knapptext är valfria; blank knapptext ger `Stäng`. Välj varaktighet eller en framtida ISO 8601-tidpunkt med `Z`/tidszonsförskjutning. Repetitioner anges i sekunder eller minuter med totalt minst två kvitteringar, inklusive den första.
+
+Välj **Queue message** och bekräfta grupp och konfigurationsfil. Formuläret valideras före anslutning och förblir responsivt medan det befintliga sändarskriptet köar meddelandet. Resultatet visar meddelande-ID eller fel. SQL-portkontrollen är påslagen som standard; avstängning kringgår inte autentisering eller TLS.
+
+På **Existing messages** hämtar **Refresh from SQL** de 200 senaste köade meddelandena, även utgångna och avbrutna, med senaste först. Markera en rad för att läsa hela brödtexten. Tider visas i UTC; detta är inte leverans- eller kvitteringshistorik. Fliken är skrivskyddad och listan rensas när konfigurationen ändras eller hämtningen misslyckas. Flikar och stängning spärras under SQL-anrop. Att bara öppna fönstret ansluter inte till SQL.
+
+För en **befintlig databas** måste en DBA köra `sql\Enable-ToastMessageBrowsing.sql` mot vald applikationsdatabas för att ge `ToastMessageAdmin` läsrättighet på `dbo.ToastMessage`. Nya installationer har redan rättigheten. Den befintliga läsrättigheten på `dbo.ToastGroup` behövs också. Alla meddelandens innehåll blir läsbara för medlemmar i rollen.
 
 Samma SQL-behörigheter och skyddade administratörskonfiguration krävs som för skriptet. AD-modulen och klientens toolkit behövs inte enbart för köning. Behåll XAML-filen bredvid startskriptet samt syskonkatalogen `src\Module` och serverskripten. Köning bekräftar inte leverans. Vid osäkert resultat: kontrollera serverloggen och SQL-kön före nytt försök för att undvika dubbletter.
 
