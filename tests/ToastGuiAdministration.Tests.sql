@@ -39,9 +39,34 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.ToastUser WHERE UserSid = @Sid AND AccountName = N'updated' AND DistinguishedName = N'CN=Updated,DC=test')
         THROW 51001, 'User details were not updated.', 1;
 
+    DECLARE @ComputerName nvarchar(256) = N'PC&' + CONVERT(nvarchar(36), NEWID());
+    DECLARE @Computers xml = (
+        SELECT v.ComputerName AS [@name]
+        FROM (VALUES (@ComputerName), (@ComputerName)) AS v(ComputerName)
+        FOR XML PATH('computer'), ROOT('computers'), TYPE
+    );
+    DECLARE @ImportResult TABLE (ComputerCount int);
+    EXECUTE AS USER = 'ToastGuiSqlTest';
+    INSERT @ImportResult EXEC dbo.usp_ImportToastComputers @GroupName, @Computers;
+    EXEC dbo.usp_ImportToastComputers @GroupName, @Computers;
+    REVERT;
+    IF NOT EXISTS (SELECT 1 FROM @ImportResult WHERE ComputerCount = 1)
+        THROW 51007, 'Computer import did not deduplicate names.', 1;
+    IF (SELECT COUNT(*) FROM dbo.ToastClient AS c
+        JOIN dbo.ToastClientGroup AS cg ON cg.ClientId = c.ClientId
+        WHERE c.ComputerName = @ComputerName AND cg.GroupId = @GroupId) <> 1
+        OR NOT EXISTS (SELECT 1 FROM dbo.ToastClientGroup WHERE GroupId = @GroupId AND ClientId = @ClientId)
+        OR NOT EXISTS (SELECT 1 FROM dbo.ToastUserGroup WHERE GroupId = @GroupId AND UserSid = @Sid)
+        THROW 51008, 'Computer import did not preserve additive memberships.', 1;
+
     INSERT dbo.ToastMessage (GroupId, Title, Body, ExpiresUtc)
     VALUES (@GroupId, N'Delete test', N'Test', DATEADD(HOUR, 1, SYSUTCDATETIME()));
     DECLARE @MessageId bigint = SCOPE_IDENTITY();
+    DECLARE @Pending TABLE (MessageId bigint, Title nvarchar(200), Subtitle nvarchar(200), Body nvarchar(max),
+        AcknowledgeButtonText nvarchar(200), RepeatIntervalSeconds int, RepeatCount int, ExpiresUtc datetime2(7));
+    INSERT @Pending EXEC dbo.usp_GetPendingToast @ComputerName, @MessageId;
+    IF NOT EXISTS (SELECT 1 FROM @Pending WHERE MessageId = @MessageId)
+        THROW 51009, 'Imported computer cannot receive its group message.', 1;
     DECLARE @Result TABLE (Deleted int);
     EXECUTE AS USER = 'ToastGuiSqlTest';
     EXEC sys.sp_set_session_context @key = N'DomainUser', @value = N'TEST\Administrator';

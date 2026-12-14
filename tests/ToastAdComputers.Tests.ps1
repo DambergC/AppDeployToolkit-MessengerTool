@@ -1,9 +1,9 @@
 BeforeDiscovery {
-    Import-Module (Join-Path $PSScriptRoot '../src/Module/ToastAdUsers.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot '../src/Module/ToastAdComputers.psm1') -Force
 }
 
-Describe 'AD user import' {
-    InModuleScope ToastAdUsers {
+Describe 'AD computer import' {
+    InModuleScope ToastAdComputers {
         BeforeAll {
             function Get-ADGroup { param($Identity, $LDAPFilter, $ResultSetSize, $SearchBase) }
             function Get-ADGroupMember { param($Identity, [switch]$Recursive) }
@@ -12,15 +12,16 @@ Describe 'AD user import' {
             Mock Import-Module {}
             Mock Get-ADGroup { [pscustomobject]@{ Name = 'Pilot'; DistinguishedName = 'CN=Pilot,DC=test' } }
             Mock Get-ADGroupMember {
-                [pscustomobject]@{ ObjectClass = 'user'; SID = [pscustomobject]@{ Value = 'S-1-5-21-1' }; SamAccountName = 'a&b'; DistinguishedName = 'CN=A&B,DC=test' }
-                [pscustomobject]@{ ObjectClass = 'computer'; SID = [pscustomobject]@{ Value = 'S-1-5-21-2' } }
+                [pscustomobject]@{ ObjectClass = 'user'; Name = 'ExcludedUser' }
+                [pscustomobject]@{ ObjectClass = 'computer'; Name = 'PC&1' }
+                [pscustomobject]@{ ObjectClass = 'computer'; Name = 'PC&1' }
             }
             Mock Import-ToastConfig { @{ CommandTimeoutSeconds = 15 } }
             Mock Get-ToastConnectionString { 'test' }
             Mock Get-ToastSqlCredential { $null }
             Mock Invoke-ToastSql {
                 $table = [System.Data.DataTable]::new()
-                [void]$table.Columns.Add('UserCount', [int])
+                [void]$table.Columns.Add('ComputerCount', [int])
                 [void]$table.Rows.Add(1)
                 Write-Output -NoEnumerate $table
             }
@@ -58,37 +59,36 @@ Describe 'AD user import' {
             }
         }
 
-        It 'imports recursive users with escaped XML into the specified SQL group' {
-            $result = Import-ToastADUsers -ConfigPath admin.xml -GroupName ' IT ' -SearchBase 'CN=Pilot,DC=test'
+        It 'imports recursive computers with escaped XML into the specified SQL group' {
+            $result = Import-ToastADComputers -ConfigPath admin.xml -GroupName ' IT ' -SearchBase 'CN=Pilot,DC=test'
             $result.GroupName | Should -Be 'IT'
-            $result.UserCount | Should -Be 1
+            $result.ComputerCount | Should -Be 1
             Should -Invoke Get-ADGroupMember -Times 1 -Exactly -ParameterFilter { $Recursive -and $Identity -eq 'CN=Pilot,DC=test' }
             Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
-                $CommandText -eq 'EXEC dbo.usp_ImportToastUsers @GroupName, @Users;' -and
-                $Parameters.GroupName -eq 'IT' -and $Parameters.Users -match 'a&amp;b' -and
-                $Parameters.Users -notmatch 'S-1-5-21-2'
+                $CommandText -eq 'EXEC dbo.usp_ImportToastComputers @GroupName, @Computers;' -and
+                $Parameters.GroupName -eq 'IT' -and $Parameters.Computers -eq '<computers><computer name="PC&amp;1" /></computers>'
             }
         }
 
-        It 'does not modify SQL when AD returns no users or fails' {
-            Mock Get-ADGroupMember {}
-            { Import-ToastADUsers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*no users*'
+        It 'does not modify SQL when AD returns no computers or fails' {
+            Mock Get-ADGroupMember { [pscustomobject]@{ ObjectClass = 'user'; Name = 'User' } }
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*no computers*'
             Mock Get-ADGroupMember { throw 'AD unavailable' }
-            { Import-ToastADUsers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*AD unavailable*'
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*AD unavailable*'
             Should -Invoke Invoke-ToastSql -Times 0
         }
 
-        It 'rejects invalid users before writing to SQL' {
+        It 'rejects invalid computer names before writing to SQL' {
             Mock Get-ADGroupMember {
-                [pscustomobject]@{ ObjectClass = 'user'; SID = [pscustomobject]@{ Value = '' }; SamAccountName = 'user'; DistinguishedName = 'CN=User,DC=test' }
+                [pscustomobject]@{ ObjectClass = 'computer'; Name = ' ' }
             }
-            { Import-ToastADUsers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*invalid SID*'
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*invalid name*'
             Should -Invoke Invoke-ToastSql -Times 0
         }
 
         It 'propagates SQL errors' {
             Mock Invoke-ToastSql { throw 'SQL unavailable' }
-            { Import-ToastADUsers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*SQL unavailable*'
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*SQL unavailable*'
         }
     }
 }

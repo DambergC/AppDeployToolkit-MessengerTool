@@ -170,13 +170,11 @@
                 </DataGrid>
             </DockPanel>
         </TabItem>
-        <TabItem Header="Import AD users">
+        <TabItem Header="Import AD computers">
             <DockPanel Margin="12" LastChildFill="False">
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="Import users recursively from an AD group into a SQL notification group. Imports are additive."
-                               TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <TextBlock Text="Important: clients currently target computers only. Imported users do not receive messages based on user membership."
-                               TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,12"/>
+                    <TextBlock Text="Import computers recursively from an AD group into a SQL notification group. Imports are additive and do not remove existing members."
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
                     <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
                     <TextBox x:Name="ImportGroupName" MaxLength="128"/>
                     <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
@@ -188,8 +186,8 @@
                     <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
                               ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
                 </StackPanel>
-                <Button x:Name="ImportUsers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
-                        Content="_Import users" Margin="0,10,0,0"/>
+                <Button x:Name="ImportComputers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
+                        Content="_Import computers" Margin="0,10,0,0"/>
             </DockPanel>
         </TabItem>
         <TabItem Header="Configuration">

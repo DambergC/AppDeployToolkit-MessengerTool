@@ -21,7 +21,7 @@ function Find-ToastADGroup {
         Select-Object Name, DistinguishedName
 }
 
-function Import-ToastADUsers {
+function Import-ToastADComputers {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
@@ -35,25 +35,19 @@ function Import-ToastADUsers {
     Import-Module ActiveDirectory -ErrorAction Stop
     $group = Get-ADGroup -Identity $SearchBase -ErrorAction Stop
     $members = @(Get-ADGroupMember -Identity $group.DistinguishedName -Recursive -ErrorAction Stop |
-        Where-Object { $_.ObjectClass -eq 'user' } | Sort-Object { $_.SID.Value } -Unique)
-    if ($members.Count -eq 0) { throw 'The AD group contains no users; nothing was imported.' }
+        Where-Object { $_.ObjectClass -eq 'computer' } | Sort-Object Name -Unique)
+    if ($members.Count -eq 0) { throw 'The AD group contains no computers; nothing was imported.' }
 
     $document = [System.Xml.XmlDocument]::new()
-    $root = $document.CreateElement('users')
+    $root = $document.CreateElement('computers')
     [void]$document.AppendChild($root)
     foreach ($member in $members) {
-        $sid = [string]$member.SID.Value
-        $account = [string]$member.SamAccountName
-        $dn = [string]$member.DistinguishedName
-        if ([string]::IsNullOrWhiteSpace($sid) -or $sid.Length -gt 184 -or
-            [string]::IsNullOrWhiteSpace($account) -or $account.Length -gt 256 -or
-            [string]::IsNullOrWhiteSpace($dn) -or $dn.Length -gt 2048) {
-            throw 'An AD user has a missing or invalid SID, account name, or distinguished name.'
+        $name = [string]$member.Name
+        if ([string]::IsNullOrWhiteSpace($name) -or $name.Length -gt 256) {
+            throw 'An AD computer has a missing or invalid name.'
         }
-        $element = $document.CreateElement('user')
-        $element.SetAttribute('sid', $sid)
-        $element.SetAttribute('account', $account)
-        $element.SetAttribute('dn', $dn)
+        $element = $document.CreateElement('computer')
+        $element.SetAttribute('name', $name)
         [void]$root.AppendChild($element)
     }
 
@@ -63,11 +57,11 @@ function Import-ToastADUsers {
     )
     $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
         -SqlCredential (Get-ToastSqlCredential $config) `
-        -CommandText 'EXEC dbo.usp_ImportToastUsers @GroupName, @Users;' `
-        -Parameters @{ GroupName = $GroupName; Users = $document.OuterXml } `
+        -CommandText 'EXEC dbo.usp_ImportToastComputers @GroupName, @Computers;' `
+        -Parameters @{ GroupName = $GroupName; Computers = $document.OuterXml } `
         -CommandTimeoutSeconds $config.CommandTimeoutSeconds
     if ($result.Rows.Count -ne 1) { throw 'SQL did not return an import result.' }
-    [pscustomobject]@{ GroupName = $GroupName; UserCount = [int]$result.Rows[0]['UserCount'] }
+    [pscustomobject]@{ GroupName = $GroupName; ComputerCount = [int]$result.Rows[0]['ComputerCount'] }
 }
 
-Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADUsers
+Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADComputers
