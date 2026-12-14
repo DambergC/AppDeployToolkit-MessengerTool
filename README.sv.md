@@ -204,7 +204,11 @@ På **Create message**, ange ett befintligt **SQL-gruppnamn** (inte ett AD-DN), 
 
 Välj **Queue message** och bekräfta grupp och konfigurationsfil. Formuläret valideras före anslutning och förblir responsivt medan det befintliga sändarskriptet köar meddelandet. Resultatet visar meddelande-ID eller fel. SQL-portkontrollen är påslagen som standard; avstängning kringgår inte autentisering eller TLS.
 
-På **Import AD computers** anger du ett SQL-gruppnamn, söker efter en AD-grupp, markerar den och bekräftar importen. Sökningen visar högst 200 grupper. Datornamn och medlemskap importeras rekursivt och används av klienterna. Befintliga medlemskap tas inte bort och inaktiva klienter återaktiveras inte. En grupp utan datorer avvisas utan ändringar i SQL. Importen kräver RSAT-modulen `ActiveDirectory` och läsbehörighet i AD.
+På **Import AD computers** anger du ett SQL-gruppnamn och väljer sökläge. För **AD group**, sök efter en AD-grupp, markera den och bekräfta importen av dess rekursiva datormedlemmar. Sökningen visar högst 200 grupper och begränsas av eventuell konfigurerad grupp-OU.
+
+För **OU/container or domain search** anger du valfritt DN för en OU eller container; lämna fältet tomt för att söka i standarddomänen. Ange ett PowerShell-filter för `Get-ADComputer -Filter`, till exempel `OperatingSystem -like 'Windows*'`, eller använd standardvärdet `*` för alla datorer inom sökområdet. Sökbasen är separat från den konfigurerade grupp-OU:n. Kontrollera sökområde och filter före bekräftelse.
+
+Båda lägena lägger till datornamn och medlemskap som används av klienterna. Befintliga medlemskap tas inte bort och inaktiva klienter återaktiveras inte. Ett tomt sökresultat avvisas utan ändringar i SQL. Importen kräver RSAT-modulen `ActiveDirectory` och läsbehörighet i AD.
 
 På **Existing messages** hämtar **Refresh from SQL** de 200 senaste köade meddelandena, även utgångna och avbrutna, med senaste först. Markera en rad för att läsa hela brödtexten eller välj **Delete selected message** och bekräfta permanent borttagning. En redan öppen dialog kan vara kvar, och en auditpost finns kvar om audit är aktiverat. Tider visas i UTC; detta är inte leverans- eller kvitteringshistorik. Listan rensas när konfigurationen ändras eller hämtning eller borttagning misslyckas. Flikar och stängning spärras under pågående åtgärder. Att bara öppna fönstret ansluter inte till SQL eller AD.
 

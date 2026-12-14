@@ -7,6 +7,7 @@ Describe 'AD computer import' {
         BeforeAll {
             function Get-ADGroup { param($Identity, $LDAPFilter, $ResultSetSize, $SearchBase) }
             function Get-ADGroupMember { param($Identity, [switch]$Recursive) }
+            function Get-ADComputer { param($Filter, $SearchBase) }
         }
         BeforeEach {
             Mock Import-Module {}
@@ -15,6 +16,10 @@ Describe 'AD computer import' {
                 [pscustomobject]@{ ObjectClass = 'user'; Name = 'ExcludedUser' }
                 [pscustomobject]@{ ObjectClass = 'computer'; Name = 'PC&1' }
                 [pscustomobject]@{ ObjectClass = 'computer'; Name = 'PC&1' }
+            }
+            Mock Get-ADComputer {
+                [pscustomobject]@{ Name = 'PC&1' }
+                [pscustomobject]@{ Name = 'PC&1' }
             }
             Mock Import-ToastConfig { @{ CommandTimeoutSeconds = 15 } }
             Mock Get-ToastConnectionString { 'test' }
@@ -64,10 +69,50 @@ Describe 'AD computer import' {
             $result.GroupName | Should -Be 'IT'
             $result.ComputerCount | Should -Be 1
             Should -Invoke Get-ADGroupMember -Times 1 -Exactly -ParameterFilter { $Recursive -and $Identity -eq 'CN=Pilot,DC=test' }
+            Should -Invoke Get-ADComputer -Times 0
             Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
                 $CommandText -eq 'EXEC dbo.usp_ImportToastComputers @GroupName, @Computers;' -and
                 $Parameters.GroupName -eq 'IT' -and $Parameters.Computers -eq '<computers><computer name="PC&amp;1" /></computers>'
             }
+        }
+
+        It 'imports an OU search using the supplied AD filter' {
+            $result = Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search `
+                -SearchBase ' OU=Computers,DC=test ' -Filter "OperatingSystem -like 'Windows*'"
+            $result.ComputerCount | Should -Be 1
+            Should -Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter {
+                $SearchBase -eq 'OU=Computers,DC=test' -and $Filter -eq "OperatingSystem -like 'Windows*'"
+            }
+            Should -Invoke Get-ADGroupMember -Times 0
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $Parameters.GroupName -eq 'IT' -and $Parameters.Computers -eq '<computers><computer name="PC&amp;1" /></computers>'
+            }
+        }
+
+        It 'searches the default domain with the default filter when no base is supplied' {
+            Mock Get-ADComputer {
+                if ($PSBoundParameters.ContainsKey('SearchBase')) { throw 'Unexpected search base' }
+                [pscustomobject]@{ Name = 'PC01' }
+            }
+            Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search -SearchBase ' ' | Out-Null
+            Should -Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $Filter -eq '*' }
+        }
+
+        It 'rejects invalid group options and blank search filters without writing to SQL' {
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT } | Should -Throw '*Select an AD group*'
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' -Filter 'Name -like "*"' } | Should -Throw '*filter cannot be used*'
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search -Filter ' ' } | Should -Throw '*filter*'
+            Should -Invoke Invoke-ToastSql -Times 0
+        }
+
+        It 'does not modify SQL when a computer search is empty, fails, or contains an invalid name' {
+            Mock Get-ADComputer {}
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search } | Should -Throw '*no computers*'
+            Mock Get-ADComputer { throw 'Invalid filter or search base' }
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search } | Should -Throw '*Invalid filter or search base*'
+            Mock Get-ADComputer { [pscustomobject]@{ Name = ' ' } }
+            { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -Mode Search } | Should -Throw '*invalid name*'
+            Should -Invoke Invoke-ToastSql -Times 0
         }
 
         It 'does not modify SQL when AD returns no computers or fails' {

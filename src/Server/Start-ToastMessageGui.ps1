@@ -232,7 +232,7 @@ function Start-ToastGuiGroupSearch {
     $state.OpenGroups = $OpenDropdown
     try {
         $controls.Status.Text = 'Searching Active Directory. Please wait...'
-        Start-ToastGuiWorker -Operation 'FindGroups' -ModulePath $adUsersModulePath `
+        Start-ToastGuiWorker -Operation 'FindGroups' -ModulePath $adComputersModulePath `
             -Parameters @{ Name = $controls.AdGroupSearch.Text; SearchBase = $controls.AdGroupsOu.Text }
     }
     catch {
@@ -259,22 +259,48 @@ $controls.SearchAdGroups.Add_Click({
     Start-ToastGuiGroupSearch -OpenDropdown $false
 })
 
+$controls.AdImportMode.Add_SelectionChanged({
+    $isGroup = $controls.AdImportMode.SelectedItem.Tag -eq 'Group'
+    $controls.AdGroupPanel.Visibility = if ($isGroup) { 'Visible' } else { 'Collapsed' }
+    $controls.AdComputerSearchPanel.Visibility = if ($isGroup) { 'Collapsed' } else { 'Visible' }
+})
+
 $controls.ImportComputers.Add_Click({
     if ($null -ne $state.Worker) { return }
-    $selected = $controls.AdGroups.SelectedItem
     $groupName = $controls.ImportGroupName.Text.Trim()
-    if ($null -eq $selected -or [string]::IsNullOrWhiteSpace($groupName)) {
-        $controls.Status.Text = 'Select an AD group and enter a SQL notification group name.'
+    if ([string]::IsNullOrWhiteSpace($groupName)) {
+        $controls.Status.Text = 'Enter a SQL notification group name.'
         return
     }
-    $confirmation = "Import computers recursively from '$($selected.DistinguishedName)' into SQL group '$groupName'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis adds memberships and does not remove existing members."
+    $mode = [string]$controls.AdImportMode.SelectedItem.Tag
+    $parameters = @{ ConfigPath = $controls.ConfigPath.Text; GroupName = $groupName; Mode = $mode }
+    if ($mode -eq 'Group') {
+        $selected = $controls.AdGroups.SelectedItem
+        if ($null -eq $selected) {
+            $controls.Status.Text = 'Select an AD group.'
+            return
+        }
+        $parameters.SearchBase = [string]$selected.DistinguishedName
+        $selection = "recursively from AD group '$($parameters.SearchBase)'"
+    }
+    else {
+        $parameters.SearchBase = $controls.AdComputerSearchBase.Text.Trim()
+        $parameters.Filter = $controls.AdComputerFilter.Text
+        if ([string]::IsNullOrWhiteSpace($parameters.Filter)) {
+            $controls.Status.Text = 'Enter an AD computer filter; use * to select all computers.'
+            return
+        }
+        $scope = if ([string]::IsNullOrWhiteSpace($parameters.SearchBase)) { 'the default domain' } else { "'$($parameters.SearchBase)'" }
+        $selection = "from $scope using filter '$($parameters.Filter)'"
+    }
+    $confirmation = "Import computers $selection into SQL group '$groupName'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis adds memberships and does not remove existing members."
     if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm computer import',
             [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question,
             [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) { return }
     try {
         $controls.Status.Text = 'Importing AD computers. Please wait...'
         Start-ToastGuiWorker -Operation 'ImportComputers' -ModulePath $adComputersModulePath `
-            -Parameters @{ ConfigPath = $controls.ConfigPath.Text; GroupName = $groupName; SearchBase = $selected.DistinguishedName }
+            -Parameters $parameters
     }
     catch {
         $controls.Status.Text = "Could not start computer import: $($_.Exception.Message)"

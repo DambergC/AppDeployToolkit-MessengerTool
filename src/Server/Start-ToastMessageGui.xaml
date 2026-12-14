@@ -171,23 +171,40 @@
             </DockPanel>
         </TabItem>
         <TabItem Header="Import AD computers">
-            <DockPanel Margin="12" LastChildFill="False">
-                <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="Import computers recursively from an AD group into a SQL notification group. Imports are additive and do not remove existing members."
-                               TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
-                    <TextBox x:Name="ImportGroupName" MaxLength="128"/>
-                    <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
-                    <DockPanel>
-                        <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
-                        <TextBox x:Name="AdGroupSearch"/>
-                    </DockPanel>
-                    <Label Target="{Binding ElementName=AdGroups}" Content="Select an AD _group (up to 200 matches)" Padding="0"/>
-                    <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
-                              ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
-                </StackPanel>
+            <DockPanel Margin="12">
                 <Button x:Name="ImportComputers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
                         Content="_Import computers" Margin="0,10,0,0"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Import AD computers into a SQL notification group. Imports are additive and do not remove existing members."
+                                   TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
+                        <TextBox x:Name="ImportGroupName" MaxLength="128"/>
+                        <Label Target="{Binding ElementName=AdImportMode}" Content="AD selection _mode" Padding="0"/>
+                        <ComboBox x:Name="AdImportMode" SelectedIndex="0" Margin="0,3,0,10">
+                            <ComboBoxItem Content="AD group" Tag="Group"/>
+                            <ComboBoxItem Content="OU/container or domain search" Tag="Search"/>
+                        </ComboBox>
+                        <StackPanel x:Name="AdGroupPanel">
+                            <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
+                            <DockPanel>
+                                <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
+                                <TextBox x:Name="AdGroupSearch"/>
+                            </DockPanel>
+                            <Label Target="{Binding ElementName=AdGroups}" Content="Select an AD _group (up to 200 matches)" Padding="0"/>
+                            <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
+                                      ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
+                        </StackPanel>
+                        <StackPanel x:Name="AdComputerSearchPanel" Visibility="Collapsed">
+                            <Label Target="{Binding ElementName=AdComputerSearchBase}" Content="OU/container distinguished name (blank searches the default domain)" Padding="0"/>
+                            <TextBox x:Name="AdComputerSearchBase"/>
+                            <Label Target="{Binding ElementName=AdComputerFilter}" Content="Get-ADComputer _filter" Padding="0"/>
+                            <TextBox x:Name="AdComputerFilter" Text="*"/>
+                            <TextBlock Text="Use a PowerShell AD filter expression, such as OperatingSystem -like 'Windows*'."
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </TabItem>
         <TabItem Header="Configuration">
