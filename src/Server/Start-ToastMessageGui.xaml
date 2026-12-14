@@ -21,28 +21,27 @@
     </Window.Resources>
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-            <TextBlock Text="Create a client message" FontSize="25" FontWeight="SemiBold"/>
-            <TextBlock Text="Queue a plain-text notification for an existing SQL notification group."
+            <TextBlock x:Name="HeaderTitle" Text="Client message administration" FontSize="25" FontWeight="SemiBold"/>
+            <TextBlock x:Name="HeaderDescription" Text="Create and review group-targeted notifications."
                        TextWrapping="Wrap" Foreground="#475569" Margin="0,5,0,0"/>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-            <TextBlock Text="Queueing does not confirm delivery or acknowledgement."
+            <TextBlock x:Name="FooterNotice" Text="Queueing does not confirm delivery or acknowledgement."
                        TextWrapping="Wrap" Foreground="#475569"/>
-            <TextBox x:Name="Status" Text="Ready. No message has been queued." IsReadOnly="True"
+            <TextBox x:Name="Status" Text="Ready." IsReadOnly="True"
                      TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto"
                      BorderThickness="0" Background="Transparent" AutomationProperties.LiveSetting="Polite"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="Close" Content="_Close" Margin="0,0,8,0"/>
-                <Button x:Name="Queue" Content="_Queue message" Background="#145DA0" Foreground="White"/>
+                <Button x:Name="Close" Content="_Close"/>
             </StackPanel>
         </StackPanel>
+        <TabControl x:Name="Tabs">
+        <TabItem Header="Create message">
+        <DockPanel Margin="12">
+        <Button x:Name="Queue" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
+                Content="_Queue message" Background="#145DA0" Foreground="White" Margin="0,12,0,0"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="Form" Margin="0,0,12,0">
-                <Label Target="{Binding ElementName=ConfigPath}" Content="_Administrator configuration (.psd1)" Padding="0"/>
-                <DockPanel>
-                    <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
-                    <TextBox x:Name="ConfigPath"/>
-                </DockPanel>
                 <Label Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required)" Padding="0"/>
                 <TextBox x:Name="GroupName" MaxLength="128" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
                 <Label Target="{Binding ElementName=MessageTitle}" Content="_Title (required, up to 200 characters)" Padding="0"/>
@@ -101,5 +100,68 @@
                           ToolTip="Disabling this precheck does not bypass SQL authentication or TLS validation."/>
             </StackPanel>
         </ScrollViewer>
+        </DockPanel>
+        </TabItem>
+        <TabItem Header="Existing messages">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Read-only: the latest 200 queued messages, including expired and cancelled messages. Times are UTC."
+                               TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Button x:Name="RefreshMessages" Content="_Refresh from SQL" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <TextBlock Text="Selected message body" FontWeight="SemiBold"/>
+                    <TextBox x:Name="SelectedBody" Text="{Binding SelectedItem.Body, ElementName=Messages}"
+                             IsReadOnly="True" Height="110" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Selected message body"/>
+                </StackPanel>
+                <DataGrid x:Name="Messages" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserAddRows="False" SelectionMode="Single" EnableRowVirtualization="True"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ID" Binding="{Binding MessageId}"/>
+                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}"/>
+                        <DataGridTextColumn Header="Title" Binding="{Binding Title}"/>
+                        <DataGridTextColumn Header="Subtitle" Binding="{Binding Subtitle}"/>
+                        <DataGridTextColumn Header="Created UTC" Binding="{Binding CreatedUtc}"/>
+                        <DataGridTextColumn Header="Expires UTC" Binding="{Binding ExpiresUtc}"/>
+                        <DataGridTextColumn Header="Repeat seconds" Binding="{Binding RepeatIntervalSeconds}"/>
+                        <DataGridTextColumn Header="Count" Binding="{Binding RepeatCount}"/>
+                        <DataGridCheckBoxColumn Header="Cancelled" Binding="{Binding IsCancelled}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
+        <TabItem Header="Configuration">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12">
+                    <TextBlock Text="Active configuration for sending and reading" FontWeight="SemiBold"/>
+                    <Label Target="{Binding ElementName=ConfigPath}" Content="Configuration _file (.xml or .psd1)" Padding="0"/>
+                    <DockPanel>
+                        <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
+                        <TextBox x:Name="ConfigPath"/>
+                    </DockPanel>
+                    <TextBlock Text="Browse to load an existing XML configuration, or select an existing administrator .psd1 file. XML uses Windows integrated authentication and validated TLS."
+                               TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <TextBlock Text="XML settings" FontWeight="SemiBold"/>
+                    <Label Target="{Binding ElementName=SqlServer}" Content="SQL _server" Padding="0"/>
+                    <TextBox x:Name="SqlServer"/>
+                    <Label Target="{Binding ElementName=SqlDatabase}" Content="SQL _database" Padding="0"/>
+                    <TextBox x:Name="SqlDatabase"/>
+                    <Label Target="{Binding ElementName=SqlPort}" Content="SQL _port" Padding="0"/>
+                    <TextBox x:Name="SqlPort" Text="1433"/>
+                    <Label Target="{Binding ElementName=BackgroundColor}" Content="Window background color (#RRGGBB)" Padding="0"/>
+                    <TextBox x:Name="BackgroundColor" Text="#F4F6F8" MaxLength="7"/>
+                    <Label Target="{Binding ElementName=AccentColor}" Content="Queue button accent color (#RRGGBB)" Padding="0"/>
+                    <TextBox x:Name="AccentColor" Text="#145DA0" MaxLength="7"/>
+                    <TextBlock Text="Choose an accent with enough contrast against white text. Colors affect this GUI only, not client dialogs."
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <Button x:Name="SaveSettings" Content="_Save XML settings..." HorizontalAlignment="Left"/>
+                    <TextBlock Text="Saving creates or replaces the selected XML file and makes it active. It never writes passwords. Keep configuration files in a protected location."
+                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

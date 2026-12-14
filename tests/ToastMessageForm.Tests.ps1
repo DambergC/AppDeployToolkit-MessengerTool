@@ -96,6 +96,13 @@ Describe 'Message composer form' {
         { ConvertFrom-ToastMessageForm @form } | Should -Throw
     }
 
+    It 'accepts an existing XML configuration path for the sender' {
+        $form.ConfigPath = Join-Path $TestDrive 'gui.xml'
+        Set-Content -LiteralPath $form.ConfigPath -Value '<ToastMessageGui />'
+        $parameters = ConvertFrom-ToastMessageForm @form
+        $parameters.ConfigPath | Should -Be $form.ConfigPath
+    }
+
     It 'rejects timestamps without timezones or in the past' {
         $form.ExpiryMode = 'Timestamp'
         $form.ExpiresUtc = '2099-01-01T12:00:00'
@@ -118,6 +125,11 @@ Describe 'Message composer form' {
 
 Describe 'WPF composer layout' {
     It 'opens the real composer, validates a submission without SQL and closes on Windows' -Skip:([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+        Import-Module (Join-Path $PSScriptRoot '../src/Module/ToastGuiConfig.psm1') -Force
+        $guiPath = Join-Path $TestDrive 'smoke-gui.xml'
+        $guiSettings = ConvertTo-ToastGuiConfig -SqlServer 'sql.example.test' -SqlDatabase 'Toast' `
+            -SqlPort '1433' -BackgroundColor '#000000' -AccentColor '#123456'
+        Save-ToastGuiConfig -Path $guiPath -Config $guiSettings
         $powerShell = [PowerShell]::Create()
         $runspace = [runspacefactory]::CreateRunspace()
         $runspace.ApartmentState = 'STA'
@@ -126,7 +138,7 @@ Describe 'WPF composer layout' {
         $powerShell.Runspace = $runspace
         try {
             [void]$powerShell.AddScript({
-                param($LauncherPath)
+                param($LauncherPath, $GuiPath)
                 $ErrorActionPreference = 'Stop'
                 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
                 $probeState = @{ Error = $null; Visited = $false }
@@ -142,11 +154,27 @@ Describe 'WPF composer layout' {
                             Select-Object -First 1
                         if ($null -eq $composer) { throw 'Composer did not open.' }
                         $probeState.Visited = $true
+                        if ($composer.FindName('SqlServer').Text -ne 'sql.example.test' -or
+                            $composer.Background.Color.ToString() -ne '#FF000000' -or
+                            $composer.FindName('HeaderTitle').Foreground.Color.ToString() -ne '#FFFFFFFF') {
+                            throw 'Saved configuration and dark theme were not applied.'
+                        }
+                        $tabs = $composer.FindName('Tabs')
+                        if ($tabs.Items.Count -ne 3) { throw 'Expected three administration tabs.' }
+                        $tabs.SelectedIndex = 1
+                        if ($null -eq $composer.FindName('RefreshMessages') -or $null -eq $composer.FindName('Messages')) {
+                            throw 'Message browser controls were not found.'
+                        }
+                        $tabs.SelectedIndex = 2
+                        if ($null -eq $composer.FindName('SaveSettings') -or $null -eq $composer.FindName('SqlServer')) {
+                            throw 'Configuration controls were not found.'
+                        }
+                        $tabs.SelectedIndex = 0
                         $composer.FindName('ExpiryMode').SelectedIndex = 1
                         if ($composer.FindName('TimestampPanel').Visibility -ne 'Visible') {
                             throw 'Timestamp mode did not reveal the timestamp input.'
                         }
-                        $composer.FindName('ConfigPath').Text = 'Z:\missing-toast-config.psd1'
+                        $composer.FindName('ConfigPath').Text = Join-Path ([IO.Path]::GetDirectoryName($GuiPath)) 'missing-toast-config.psd1'
                         $composer.FindName('Queue').RaiseEvent(
                             [Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
                         if ($composer.FindName('Status').Text -notlike 'Please correct the form:*') {
@@ -165,14 +193,14 @@ Describe 'WPF composer layout' {
                 }.GetNewClosure())
                 try {
                     $probeTimer.Start()
-                    & $LauncherPath
+                    & $LauncherPath -ConfigPath $GuiPath
                 }
                 finally {
                     $probeTimer.Stop()
                 }
                 if ($null -ne $probeState.Error) { throw $probeState.Error }
                 if (-not $probeState.Visited) { throw 'Composer was not exercised.' }
-            }).AddArgument((Join-Path $PSScriptRoot '../src/Server/Start-ToastMessageGui.ps1'))
+            }).AddArgument((Join-Path $PSScriptRoot '../src/Server/Start-ToastMessageGui.ps1')).AddArgument($guiPath)
             $powerShell.Invoke()
             $powerShell.Streams.Error.Count | Should -Be 0
         }

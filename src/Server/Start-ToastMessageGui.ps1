@@ -4,15 +4,15 @@ Opens a WPF composer for group-targeted client messages.
 .DESCRIPTION
 Requires interactive 64-bit Windows PowerShell 5.1 or PowerShell 7 on Windows,
 running in STA mode. Uses the existing sender for SQL, validation and logging.
-No connection is made until a message is confirmed for queueing.
+No connection is made until queueing or explicitly refreshing existing messages.
 .PARAMETER ConfigPath
-Initial administrator configuration path. Can also be selected in the window.
+Initial administrator .psd1 or GUI .xml path. Can also be selected in the window.
 .EXAMPLE
 powershell.exe -NoProfile -STA -File .\Start-ToastMessageGui.ps1 -ConfigPath C:\Toast\admin.local.psd1
 #>
 [CmdletBinding()]
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot '..\..\config\admin.local.psd1')
+    [string]$ConfigPath
 )
 
 Set-StrictMode -Version Latest
@@ -26,6 +26,7 @@ if ([Threading.Thread]::CurrentThread.ApartmentState -ne [Threading.ApartmentSta
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 Import-Module (Join-Path $PSScriptRoot '..\Module\ToastMessageForm.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot '..\Module\ToastGuiConfig.psm1') -Force
 [xml]$layout = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Start-ToastMessageGui.xaml') -Raw
 $reader = [System.Xml.XmlNodeReader]::new($layout)
 try {
@@ -41,23 +42,92 @@ foreach ($node in $layout.SelectNodes('//*[@x:Name]', $namespaces)) {
     $name = $node.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml')
     $controls[$name] = $window.FindName($name)
 }
-$controls.ConfigPath.Text = $ConfigPath
-$state = @{ Worker = $null; Pending = $null }
+$defaultGuiConfig = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ToastMessageGui.xml'
+if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
+    $ConfigPath = if (Test-Path -LiteralPath $defaultGuiConfig -PathType Leaf) {
+        $defaultGuiConfig
+    } else {
+        Join-Path $PSScriptRoot '..\..\config\admin.local.psd1'
+    }
+}
+$state = @{ Worker = $null; Pending = $null; Operation = $null }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
+$browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [timespan]::FromMilliseconds(150)
+
+function Set-ToastGuiConfigControls {
+    param([hashtable]$Settings)
+    $controls.SqlServer.Text = $Settings.SqlServer
+    $controls.SqlDatabase.Text = $Settings.SqlDatabase
+    $controls.SqlPort.Text = [string]$Settings.SqlPort
+    $controls.BackgroundColor.Text = $Settings.BackgroundColor
+    $controls.AccentColor.Text = $Settings.AccentColor
+    $window.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($Settings.BackgroundColor)
+    $controls.Queue.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($Settings.AccentColor)
+    $color = $window.Background.Color
+    $brightness = (299 * [int]$color.R + 587 * [int]$color.G + 114 * [int]$color.B) / 1000
+    $textBrush = if ($brightness -ge 150) { [Windows.Media.Brushes]::Black } else { [Windows.Media.Brushes]::White }
+    foreach ($name in @('HeaderTitle','HeaderDescription','FooterNotice','Status')) {
+        $controls[$name].Foreground = $textBrush
+    }
+}
+
+$controls.ConfigPath.Add_TextChanged({
+    $controls.Messages.ItemsSource = $null
+})
+$controls.ConfigPath.Text = $ConfigPath
+if ([IO.Path]::GetExtension($ConfigPath) -eq '.xml') {
+    try {
+        Set-ToastGuiConfigControls -Settings (Import-ToastGuiConfig -Path $ConfigPath)
+    }
+    catch {
+        $controls.Status.Text = "Could not load GUI configuration: $($_.Exception.Message)"
+        $controls.Tabs.SelectedIndex = 2
+    }
+}
 
 $controls.Browse.Add_Click({
     try {
         $dialog = [Microsoft.Win32.OpenFileDialog]::new()
         $dialog.Title = 'Select administrator configuration'
-        $dialog.Filter = 'PowerShell data files (*.psd1)|*.psd1'
+        $dialog.Filter = 'Configuration files (*.xml;*.psd1)|*.xml;*.psd1|GUI XML (*.xml)|*.xml|PowerShell data files (*.psd1)|*.psd1'
         if ($dialog.ShowDialog($window)) {
+            if ([IO.Path]::GetExtension($dialog.FileName) -eq '.xml') {
+                $settings = Import-ToastGuiConfig -Path $dialog.FileName
+                Set-ToastGuiConfigControls -Settings $settings
+            }
             $controls.ConfigPath.Text = $dialog.FileName
+            $controls.Status.Text = "Active configuration: $($dialog.FileName)"
         }
     }
     catch {
         $controls.Status.Text = "Cannot select configuration: $($_.Exception.Message)"
+    }
+})
+$controls.SaveSettings.Add_Click({
+    try {
+        $settings = ConvertTo-ToastGuiConfig -SqlServer $controls.SqlServer.Text -SqlDatabase $controls.SqlDatabase.Text `
+            -SqlPort $controls.SqlPort.Text -BackgroundColor $controls.BackgroundColor.Text -AccentColor $controls.AccentColor.Text
+        $dialog = [Microsoft.Win32.SaveFileDialog]::new()
+        $dialog.Title = 'Save GUI configuration'
+        $dialog.Filter = 'GUI XML (*.xml)|*.xml'
+        $dialog.DefaultExt = '.xml'
+        $dialog.AddExtension = $true
+        $dialog.OverwritePrompt = $true
+        $dialog.FileName = if ([IO.Path]::GetExtension($controls.ConfigPath.Text) -eq '.xml') {
+            $controls.ConfigPath.Text
+        } else { $defaultGuiConfig }
+        if ($dialog.ShowDialog($window)) {
+            Save-ToastGuiConfig -Path $dialog.FileName -Config $settings
+            Set-ToastGuiConfigControls -Settings $settings
+            $controls.ConfigPath.Text = $dialog.FileName
+            $controls.Messages.ItemsSource = $null
+            $controls.Status.Text = "Saved and activated GUI configuration: $($dialog.FileName)"
+        }
+    }
+    catch {
+        $controls.Status.Text = "Could not save GUI configuration: $($_.Exception.Message)"
     }
 })
 $controls.ExpiryMode.Add_SelectionChanged({
@@ -73,7 +143,52 @@ $window.Add_Closing({
     param($closingWindow, $closingEvent)
     if ($null -ne $state.Worker) {
         $closingEvent.Cancel = $true
-        $closingWindow.FindName('Status').Text = 'Queue operation is still running. Wait for its result before closing.'
+        $closingWindow.FindName('Status').Text = 'SQL operation is still running. Wait for its result before closing.'
+    }
+})
+
+function Start-ToastGuiWorker {
+    param([string]$Operation, [string]$ModulePath, [hashtable]$Parameters)
+    $state.Operation = $Operation
+    $controls.Tabs.IsEnabled = $false
+    $controls.Close.IsEnabled = $false
+    try {
+        $state.Worker = [PowerShell]::Create()
+        [void]$state.Worker.AddScript({
+            param($Operation, $ModulePath, $Parameters)
+            $ErrorActionPreference = 'Stop'
+            Import-Module $ModulePath -Force
+            if ($Operation -eq 'Queue') {
+                Send-ToastMessage @Parameters -Confirm:$false
+            }
+            else {
+                Get-ToastQueuedMessage @Parameters
+            }
+        }).AddArgument($Operation).AddArgument($ModulePath).AddArgument($Parameters)
+        $state.Pending = $state.Worker.BeginInvoke()
+        $timer.Start()
+    }
+    catch {
+        if ($null -ne $state.Worker) { $state.Worker.Dispose() }
+        $state.Worker = $null
+        $state.Pending = $null
+        $state.Operation = $null
+        $controls.Tabs.IsEnabled = $true
+        $controls.Close.IsEnabled = $true
+        throw
+    }
+}
+
+$controls.RefreshMessages.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $controls.Messages.ItemsSource = $null
+    try {
+        $controls.Status.Text = 'Reading existing messages from SQL. Please wait...'
+        Start-ToastGuiWorker -Operation 'Read' -ModulePath $browserModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text }
+    }
+    catch {
+        $controls.Status.Text = "Could not start message read: $($_.Exception.Message)"
     }
 })
 
@@ -112,28 +227,11 @@ $controls.Queue.Add_Click({
     }
 
     try {
-        $controls.Form.IsEnabled = $false
-        $controls.Queue.IsEnabled = $false
-        $controls.Close.IsEnabled = $false
         $controls.Status.Text = 'Queueing message. Please wait...'
-        $state.Worker = [PowerShell]::Create()
-        [void]$state.Worker.AddScript({
-            param($ModulePath, $Parameters)
-            $ErrorActionPreference = 'Stop'
-            Import-Module $ModulePath -Force
-            Send-ToastMessage @Parameters -Confirm:$false
-        }).AddArgument($adminModulePath).AddArgument($sendParameters)
-        $state.Pending = $state.Worker.BeginInvoke()
-        $timer.Start()
+        Start-ToastGuiWorker -Operation 'Queue' -ModulePath $adminModulePath -Parameters $sendParameters
     }
     catch {
         $controls.Status.Text = "Could not start queue operation: $($_.Exception.Message)"
-        if ($null -ne $state.Worker) { $state.Worker.Dispose() }
-        $state.Worker = $null
-        $state.Pending = $null
-        $controls.Form.IsEnabled = $true
-        $controls.Queue.IsEnabled = $true
-        $controls.Close.IsEnabled = $true
     }
 })
 
@@ -145,23 +243,34 @@ $timer.Add_Tick({
         if ($state.Worker.HadErrors) {
             throw ($state.Worker.Streams.Error | Out-String)
         }
-        if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['MessageId']) {
-            throw 'The sender did not return a single queued message ID.'
+        if ($state.Operation -eq 'Queue') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['MessageId']) {
+                throw 'The sender did not return a single queued message ID.'
+            }
+            $controls.Status.Text = "Queued message $($results[0].MessageId) for group '$($results[0].GroupName)'. Delivery and acknowledgement are not confirmed."
         }
-        $controls.Status.Text = "Queued message $($results[0].MessageId) for group '$($results[0].GroupName)'. Delivery and acknowledgement are not confirmed."
+        else {
+            $controls.Messages.ItemsSource = $results
+            $controls.Status.Text = "Loaded $($results.Count) existing message(s), newest first (maximum 200). Times are UTC."
+        }
         if ($state.Worker.Streams.Warning.Count -gt 0) {
             $controls.Status.Text += "`nWarnings: $($state.Worker.Streams.Warning -join '; ')"
         }
     }
     catch {
-        $controls.Status.Text = "Queueing failed or its outcome is unknown: $($_.Exception.Message)`nCheck the server log and SQL queue before retrying to avoid duplicate messages."
+        if ($state.Operation -eq 'Queue') {
+            $controls.Status.Text = "Queueing failed or its outcome is unknown: $($_.Exception.Message)`nCheck the server log and SQL queue before retrying to avoid duplicate messages."
+        }
+        else {
+            $controls.Status.Text = "Could not read existing messages: $($_.Exception.Message)"
+        }
     }
     finally {
         $state.Worker.Dispose()
         $state.Worker = $null
         $state.Pending = $null
-        $controls.Form.IsEnabled = $true
-        $controls.Queue.IsEnabled = $true
+        $state.Operation = $null
+        $controls.Tabs.IsEnabled = $true
         $controls.Close.IsEnabled = $true
     }
 })
