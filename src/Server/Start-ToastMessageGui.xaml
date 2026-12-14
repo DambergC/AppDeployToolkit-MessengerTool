@@ -141,7 +141,7 @@
                         <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
                         <TextBox x:Name="ConfigPath"/>
                     </DockPanel>
-                    <TextBlock Text="Browse to load an existing XML configuration, or select an existing administrator .psd1 file. XML uses Windows integrated authentication and validated TLS."
+                    <TextBlock Text="Browse to load an existing XML configuration, or select an existing administrator .psd1 file. XML uses Windows integrated authentication and validates TLS by default."
                                TextWrapping="Wrap" Margin="0,0,0,14"/>
                     <TextBlock Text="XML settings" FontWeight="SemiBold"/>
                     <Label Target="{Binding ElementName=SqlServer}" Content="SQL _server" Padding="0"/>
@@ -150,6 +150,11 @@
                     <TextBox x:Name="SqlDatabase"/>
                     <Label Target="{Binding ElementName=SqlPort}" Content="SQL _port" Padding="0"/>
                     <TextBox x:Name="SqlPort" Text="1433"/>
+                    <CheckBox x:Name="TrustServerCertificate" Content="Trust the SQL server certificate without validation"
+                              IsChecked="False" Margin="0,3,0,4"
+                              ToolTip="Use only when you intentionally trust this server. Prefer installing the issuing CA certificate in Windows."/>
+                    <TextBlock Text="This bypasses certificate chain and name validation and can expose the connection to interception. Prefer fixing the server certificate or installing its issuing CA."
+                               TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,10"/>
                     <Label Target="{Binding ElementName=BackgroundColor}" Content="Window background color (#RRGGBB)" Padding="0"/>
                     <TextBox x:Name="BackgroundColor" Text="#F4F6F8" MaxLength="7"/>
                     <Label Target="{Binding ElementName=AccentColor}" Content="Queue button accent color (#RRGGBB)" Padding="0"/>

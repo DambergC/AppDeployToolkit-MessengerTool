@@ -61,6 +61,7 @@ function Set-ToastGuiConfigControls {
     $controls.SqlServer.Text = $Settings.SqlServer
     $controls.SqlDatabase.Text = $Settings.SqlDatabase
     $controls.SqlPort.Text = [string]$Settings.SqlPort
+    $controls.TrustServerCertificate.IsChecked = $Settings.TrustServerCertificate
     $controls.BackgroundColor.Text = $Settings.BackgroundColor
     $controls.AccentColor.Text = $Settings.AccentColor
     $window.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($Settings.BackgroundColor)
@@ -108,7 +109,8 @@ $controls.Browse.Add_Click({
 $controls.SaveSettings.Add_Click({
     try {
         $settings = ConvertTo-ToastGuiConfig -SqlServer $controls.SqlServer.Text -SqlDatabase $controls.SqlDatabase.Text `
-            -SqlPort $controls.SqlPort.Text -BackgroundColor $controls.BackgroundColor.Text -AccentColor $controls.AccentColor.Text
+            -SqlPort $controls.SqlPort.Text -BackgroundColor $controls.BackgroundColor.Text -AccentColor $controls.AccentColor.Text `
+            -TrustServerCertificate ([bool]$controls.TrustServerCertificate.IsChecked)
         $dialog = [Microsoft.Win32.SaveFileDialog]::new()
         $dialog.Title = 'Save GUI configuration'
         $dialog.Filter = 'GUI XML (*.xml)|*.xml'
