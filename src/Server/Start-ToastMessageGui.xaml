@@ -1,0 +1,105 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Client message composer" Width="780" Height="860"
+        MinWidth="620" MinHeight="540" WindowStartupLocation="CenterScreen"
+        Background="#F4F6F8" FontFamily="Segoe UI" FontSize="14">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="Margin" Value="0,3,0,10"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="Margin" Value="8,3,0,10"/>
+            <Setter Property="MinWidth" Value="110"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="MinWidth" Value="100"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Text="Create a client message" FontSize="25" FontWeight="SemiBold"/>
+            <TextBlock Text="Queue a plain-text notification for an existing SQL notification group."
+                       TextWrapping="Wrap" Foreground="#475569" Margin="0,5,0,0"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <TextBlock Text="Queueing does not confirm delivery or acknowledgement."
+                       TextWrapping="Wrap" Foreground="#475569"/>
+            <TextBox x:Name="Status" Text="Ready. No message has been queued." IsReadOnly="True"
+                     TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto"
+                     BorderThickness="0" Background="Transparent" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="Close" Content="_Close" Margin="0,0,8,0"/>
+                <Button x:Name="Queue" Content="_Queue message" Background="#145DA0" Foreground="White"/>
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Form" Margin="0,0,12,0">
+                <Label Target="{Binding ElementName=ConfigPath}" Content="_Administrator configuration (.psd1)" Padding="0"/>
+                <DockPanel>
+                    <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
+                    <TextBox x:Name="ConfigPath"/>
+                </DockPanel>
+                <Label Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required)" Padding="0"/>
+                <TextBox x:Name="GroupName" MaxLength="128" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
+                <Label Target="{Binding ElementName=MessageTitle}" Content="_Title (required, up to 200 characters)" Padding="0"/>
+                <TextBox x:Name="MessageTitle" MaxLength="200"/>
+                <Label Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional)" Padding="0"/>
+                <TextBox x:Name="Subtitle" MaxLength="200"/>
+                <Label Target="{Binding ElementName=Body}" Content="_Message (required, up to 4000 characters)" Padding="0"/>
+                <TextBox x:Name="Body" MaxLength="4000" Height="130" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                <Label Target="{Binding ElementName=AcknowledgeButtonText}" Content="Acknowledgement _button text (blank uses the client default)" Padding="0"/>
+                <TextBox x:Name="AcknowledgeButtonText" MaxLength="200"/>
+                <TextBlock Text="Expiry" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                <ComboBox x:Name="ExpiryMode" SelectedIndex="0" Margin="0,3,0,10"
+                          AutomationProperties.Name="Expiry mode">
+                    <ComboBoxItem Content="Duration" Tag="Duration"/>
+                    <ComboBoxItem Content="Explicit timestamp" Tag="Timestamp"/>
+                </ComboBox>
+                <StackPanel x:Name="DurationPanel">
+                    <Label Target="{Binding ElementName=ActiveDuration}" Content="Active _duration from SQL queue time" Padding="0"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="ActiveDuration" Text="2" Width="110"/>
+                        <ComboBox x:Name="DurationUnit" SelectedIndex="1" AutomationProperties.Name="Duration unit">
+                            <ComboBoxItem Content="Days"/>
+                            <ComboBoxItem Content="Hours"/>
+                            <ComboBoxItem Content="Minutes"/>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="TimestampPanel" Visibility="Collapsed">
+                    <Label Target="{Binding ElementName=ExpiresUtc}" Content="E_xpiry timestamp with timezone (ISO 8601)" Padding="0"/>
+                    <TextBox x:Name="ExpiresUtc" ToolTip="For example: 2027-01-15T17:00:00Z or 2027-01-15T18:00:00+01:00"/>
+                </StackPanel>
+                <CheckBox x:Name="RepeatEnabled" Content="_Repeat until the acknowledgement count is reached" Margin="0,8,0,8"/>
+                <StackPanel x:Name="RepeatPanel" IsEnabled="False">
+                    <TextBlock Text="Repetitions never extend expiry. The total includes the first display."
+                               TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,5"/>
+                    <WrapPanel>
+                        <StackPanel>
+                            <Label Target="{Binding ElementName=RepeatInterval}" Content="Repeat _interval" Padding="0"/>
+                            <TextBox x:Name="RepeatInterval" Text="5" Width="110"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Unit" Margin="8,0,0,0"/>
+                            <ComboBox x:Name="RepeatUnit" SelectedIndex="1" AutomationProperties.Name="Repeat interval unit">
+                                <ComboBoxItem Content="Seconds"/>
+                                <ComboBoxItem Content="Minutes"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Margin="16,0,0,0">
+                            <Label Target="{Binding ElementName=RepeatCount}" Content="Total acknowledgement _count (at least 2)" Padding="0"/>
+                            <TextBox x:Name="RepeatCount" Text="2"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+                <CheckBox x:Name="CheckSqlPort" Content="Check SQL TCP port before queueing" IsChecked="True" Margin="0,8,0,0"
+                          ToolTip="Disabling this precheck does not bypass SQL authentication or TLS validation."/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
