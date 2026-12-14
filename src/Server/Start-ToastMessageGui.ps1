@@ -4,7 +4,7 @@ Opens a WPF composer for group-targeted client messages.
 .DESCRIPTION
 Requires interactive 64-bit Windows PowerShell 5.1 or PowerShell 7 on Windows,
 running in STA mode. Uses the existing sender for SQL, validation and logging.
-No connection is made until queueing or explicitly refreshing existing messages.
+No SQL or AD connection is made until an operation is explicitly requested.
 .PARAMETER ConfigPath
 Initial administrator .psd1 or GUI .xml path. Can also be selected in the window.
 .EXAMPLE
@@ -53,6 +53,7 @@ if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
 $state = @{ Worker = $null; Pending = $null; Operation = $null }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
+$adUsersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdUsers.psm1'
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [timespan]::FromMilliseconds(150)
 
@@ -84,7 +85,7 @@ if ([IO.Path]::GetExtension($ConfigPath) -eq '.xml') {
     }
     catch {
         $controls.Status.Text = "Could not load GUI configuration: $($_.Exception.Message)"
-        $controls.Tabs.SelectedIndex = 2
+        $controls.Tabs.SelectedIndex = 3
     }
 }
 
@@ -145,7 +146,7 @@ $window.Add_Closing({
     param($closingWindow, $closingEvent)
     if ($null -ne $state.Worker) {
         $closingEvent.Cancel = $true
-        $closingWindow.FindName('Status').Text = 'SQL operation is still running. Wait for its result before closing.'
+        $closingWindow.FindName('Status').Text = 'An operation is still running. Wait for its result before closing.'
     }
 })
 
@@ -160,11 +161,13 @@ function Start-ToastGuiWorker {
             param($Operation, $ModulePath, $Parameters)
             $ErrorActionPreference = 'Stop'
             Import-Module $ModulePath -Force
-            if ($Operation -eq 'Queue') {
-                Send-ToastMessage @Parameters -Confirm:$false
-            }
-            else {
-                Get-ToastQueuedMessage @Parameters
+            switch ($Operation) {
+                'Queue' { Send-ToastMessage @Parameters -Confirm:$false }
+                'Read' { Get-ToastQueuedMessage @Parameters }
+                'Delete' { Remove-ToastQueuedMessage @Parameters -Confirm:$false }
+                'FindGroups' { Find-ToastADGroup @Parameters }
+                'ImportUsers' { Import-ToastADUsers @Parameters }
+                default { throw "Unknown GUI operation: $Operation" }
             }
         }).AddArgument($Operation).AddArgument($ModulePath).AddArgument($Parameters)
         $state.Pending = $state.Worker.BeginInvoke()
@@ -191,6 +194,62 @@ $controls.RefreshMessages.Add_Click({
     }
     catch {
         $controls.Status.Text = "Could not start message read: $($_.Exception.Message)"
+    }
+})
+
+$controls.DeleteMessage.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $selected = $controls.Messages.SelectedItem
+    if ($null -eq $selected) {
+        $controls.Status.Text = 'Select a message to delete.'
+        return
+    }
+    $confirmation = "Permanently delete message $($selected.MessageId) ('$($selected.Title)') for '$($selected.GroupName)'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis cannot be undone. An already displayed dialog may remain open."
+    if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm deletion',
+            [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Warning,
+            [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) { return }
+    try {
+        $controls.Status.Text = 'Deleting message. Please wait...'
+        Start-ToastGuiWorker -Operation 'Delete' -ModulePath $browserModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text; MessageId = [long]$selected.MessageId }
+    }
+    catch {
+        $controls.Status.Text = "Could not start deletion: $($_.Exception.Message)"
+    }
+})
+
+$controls.SearchAdGroups.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $controls.AdGroups.ItemsSource = $null
+    try {
+        $controls.Status.Text = 'Searching Active Directory. Please wait...'
+        Start-ToastGuiWorker -Operation 'FindGroups' -ModulePath $adUsersModulePath `
+            -Parameters @{ Name = $controls.AdGroupSearch.Text }
+    }
+    catch {
+        $controls.Status.Text = "Could not start AD group search: $($_.Exception.Message)"
+    }
+})
+
+$controls.ImportUsers.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $selected = $controls.AdGroups.SelectedItem
+    $groupName = $controls.ImportGroupName.Text.Trim()
+    if ($null -eq $selected -or [string]::IsNullOrWhiteSpace($groupName)) {
+        $controls.Status.Text = 'Select an AD group and enter a SQL notification group name.'
+        return
+    }
+    $confirmation = "Import users recursively from '$($selected.DistinguishedName)' into SQL group '$groupName'?`n`nConfiguration: $($controls.ConfigPath.Text)`n`nThis adds memberships but does not enable user-targeted delivery."
+    if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm user import',
+            [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question,
+            [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) { return }
+    try {
+        $controls.Status.Text = 'Importing AD users. Please wait...'
+        Start-ToastGuiWorker -Operation 'ImportUsers' -ModulePath $adUsersModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text; GroupName = $groupName; SearchBase = $selected.DistinguishedName }
+    }
+    catch {
+        $controls.Status.Text = "Could not start user import: $($_.Exception.Message)"
     }
 })
 
@@ -251,9 +310,27 @@ $timer.Add_Tick({
             }
             $controls.Status.Text = "Queued message $($results[0].MessageId) for group '$($results[0].GroupName)'. Delivery and acknowledgement are not confirmed."
         }
-        else {
+        elseif ($state.Operation -eq 'Read') {
             $controls.Messages.ItemsSource = $results
             $controls.Status.Text = "Loaded $($results.Count) existing message(s), newest first (maximum 200). Times are UTC."
+        }
+        elseif ($state.Operation -eq 'Delete') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['MessageId']) {
+                throw 'SQL did not return a deleted message ID.'
+            }
+            $deletedId = $results[0].MessageId
+            $controls.Messages.ItemsSource = @($controls.Messages.ItemsSource | Where-Object { $_.MessageId -ne $deletedId })
+            $controls.Status.Text = "Deleted message $deletedId. An already displayed dialog may remain open."
+        }
+        elseif ($state.Operation -eq 'FindGroups') {
+            $controls.AdGroups.ItemsSource = $results
+            $controls.Status.Text = "Found $($results.Count) AD group(s) (maximum 200). Select one to import."
+        }
+        elseif ($state.Operation -eq 'ImportUsers') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['UserCount']) {
+                throw 'SQL did not return a user import result.'
+            }
+            $controls.Status.Text = "Imported $($results[0].UserCount) user(s) into '$($results[0].GroupName)'. User-targeted delivery is not supported."
         }
         if ($state.Worker.Streams.Warning.Count -gt 0) {
             $controls.Status.Text += "`nWarnings: $($state.Worker.Streams.Warning -join '; ')"
@@ -263,8 +340,18 @@ $timer.Add_Tick({
         if ($state.Operation -eq 'Queue') {
             $controls.Status.Text = "Queueing failed or its outcome is unknown: $($_.Exception.Message)`nCheck the server log and SQL queue before retrying to avoid duplicate messages."
         }
-        else {
+        elseif ($state.Operation -eq 'Read') {
             $controls.Status.Text = "Could not read existing messages: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'Delete') {
+            $controls.Messages.ItemsSource = $null
+            $controls.Status.Text = "Deletion failed or its outcome is unknown: $($_.Exception.Message)`nRefresh the list before retrying."
+        }
+        elseif ($state.Operation -eq 'FindGroups') {
+            $controls.Status.Text = "Could not browse AD groups: $($_.Exception.Message)"
+        }
+        else {
+            $controls.Status.Text = "User import failed or its outcome is unknown: $($_.Exception.Message)`nCheck SQL before retrying."
         }
     }
     finally {

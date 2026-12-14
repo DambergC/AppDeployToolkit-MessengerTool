@@ -1,0 +1,65 @@
+-- Run after Install-ToastDatabase.sql and Enable-ToastGuiAdministration.sql
+-- in a disposable database. All test data is rolled back.
+SET QUOTED_IDENTIFIER ON;
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    DECLARE @GroupName nvarchar(128) = N'GuiTest-' + CONVERT(nvarchar(36), NEWID());
+    DECLARE @Sid nvarchar(184) = N'S-1-5-21-' + CONVERT(nvarchar(36), NEWID());
+    DECLARE @OtherSid nvarchar(184) = N'S-1-5-21-' + CONVERT(nvarchar(36), NEWID());
+    INSERT dbo.ToastGroup (GroupName) VALUES (@GroupName);
+    DECLARE @GroupId int = SCOPE_IDENTITY();
+    INSERT dbo.ToastClient (ComputerName) VALUES (@GroupName);
+    DECLARE @ClientId int = SCOPE_IDENTITY();
+    INSERT dbo.ToastClientGroup (ClientId, GroupId) VALUES (@ClientId, @GroupId);
+    DECLARE @Users xml = (
+        SELECT u.sid AS [@sid], u.account AS [@account], u.dn AS [@dn]
+        FROM (VALUES (@Sid, N'first', N'CN=First,DC=test'),
+                     (@OtherSid, N'other', N'CN=Other,DC=test')) AS u(sid, account, dn)
+        FOR XML PATH('user'), ROOT('users'), TYPE
+    );
+    CREATE USER ToastGuiSqlTest WITHOUT LOGIN;
+    ALTER ROLE ToastMessageAdmin ADD MEMBER ToastGuiSqlTest;
+    EXECUTE AS USER = 'ToastGuiSqlTest';
+    EXEC dbo.usp_ImportToastUsers @GroupName, @Users;
+    SET @Users = (
+        SELECT @Sid AS [@sid], N'updated' AS [@account], N'CN=Updated,DC=test' AS [@dn]
+        FOR XML PATH('user'), ROOT('users'), TYPE
+    );
+    EXEC dbo.usp_ImportToastUsers @GroupName, @Users;
+    IF HAS_PERMS_BY_NAME('dbo.ToastMessage', 'OBJECT', 'DELETE') = 1
+        THROW 51005, 'The administrator role was granted direct message deletion.', 1;
+    REVERT;
+    IF (SELECT COUNT(*) FROM dbo.ToastUserGroup WHERE GroupId = @GroupId AND UserSid = @Sid) <> 1
+        THROW 51000, 'User import did not preserve a single membership.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.ToastUserGroup WHERE GroupId = @GroupId AND UserSid = @OtherSid)
+        OR NOT EXISTS (SELECT 1 FROM dbo.ToastClientGroup WHERE GroupId = @GroupId AND ClientId = @ClientId)
+        THROW 51006, 'An existing user or computer membership was removed.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.ToastUser WHERE UserSid = @Sid AND AccountName = N'updated' AND DistinguishedName = N'CN=Updated,DC=test')
+        THROW 51001, 'User details were not updated.', 1;
+
+    INSERT dbo.ToastMessage (GroupId, Title, Body, ExpiresUtc)
+    VALUES (@GroupId, N'Delete test', N'Test', DATEADD(HOUR, 1, SYSUTCDATETIME()));
+    DECLARE @MessageId bigint = SCOPE_IDENTITY();
+    DECLARE @Result TABLE (Deleted int);
+    EXECUTE AS USER = 'ToastGuiSqlTest';
+    EXEC sys.sp_set_session_context @key = N'DomainUser', @value = N'TEST\Administrator';
+    INSERT @Result EXEC dbo.usp_DeleteToastMessage @MessageId;
+    EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
+    REVERT;
+    IF NOT EXISTS (SELECT 1 FROM @Result WHERE Deleted = 1) OR EXISTS (SELECT 1 FROM dbo.ToastMessage WHERE MessageId = @MessageId)
+        THROW 51002, 'Message deletion failed.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.ToastMessageAudit WHERE MessageId = @MessageId AND EventType = 'DELETE' AND DomainUser = N'TEST\Administrator')
+        THROW 51003, 'Message deletion was not audited.', 1;
+    DELETE FROM @Result;
+    INSERT @Result EXEC dbo.usp_DeleteToastMessage @MessageId;
+    IF NOT EXISTS (SELECT 1 FROM @Result WHERE Deleted = 0)
+        THROW 51004, 'Deleting a missing message did not report zero rows.', 1;
+    ROLLBACK TRANSACTION;
+    PRINT 'GUI administration SQL tests passed.';
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;

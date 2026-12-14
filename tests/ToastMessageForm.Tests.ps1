@@ -160,12 +160,17 @@ Describe 'WPF composer layout' {
                             throw 'Saved configuration and dark theme were not applied.'
                         }
                         $tabs = $composer.FindName('Tabs')
-                        if ($tabs.Items.Count -ne 3) { throw 'Expected three administration tabs.' }
+                        if ($tabs.Items.Count -ne 4) { throw 'Expected four administration tabs.' }
                         $tabs.SelectedIndex = 1
-                        if ($null -eq $composer.FindName('RefreshMessages') -or $null -eq $composer.FindName('Messages')) {
+                        if ($null -eq $composer.FindName('RefreshMessages') -or $null -eq $composer.FindName('Messages') -or
+                            $null -eq $composer.FindName('DeleteMessage')) {
                             throw 'Message browser controls were not found.'
                         }
                         $tabs.SelectedIndex = 2
+                        if ($null -eq $composer.FindName('AdGroups') -or $null -eq $composer.FindName('ImportUsers')) {
+                            throw 'AD user import controls were not found.'
+                        }
+                        $tabs.SelectedIndex = 3
                         if ($null -eq $composer.FindName('SaveSettings') -or $null -eq $composer.FindName('SqlServer')) {
                             throw 'Configuration controls were not found.'
                         }

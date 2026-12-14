@@ -37,4 +37,43 @@ ORDER BY m.MessageId DESC;
     }
 }
 
-Export-ModuleMember -Function Get-ToastQueuedMessage
+function Get-ToastDeletionIdentity {
+    [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+}
+
+function Remove-ToastQueuedMessage {
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long]$MessageId
+    )
+    if (-not $PSCmdlet.ShouldProcess("Message $MessageId", 'Permanently delete queued message')) { return }
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $domainUser = Get-ToastDeletionIdentity
+    if ([string]::IsNullOrWhiteSpace($domainUser) -or $domainUser.Length -gt 256) {
+        throw 'The current Windows identity must have a non-empty name of at most 256 characters.'
+    }
+    $query = @'
+BEGIN TRY
+    EXEC sys.sp_set_session_context @key = N'DomainUser', @value = @DomainUser;
+    EXEC dbo.usp_DeleteToastMessage @MessageId = @MessageId;
+    EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
+END TRY
+BEGIN CATCH
+    EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
+    THROW;
+END CATCH;
+'@
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) -CommandText $query `
+        -Parameters @{ MessageId = $MessageId; DomainUser = $domainUser } `
+        -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    if ($result.Rows.Count -ne 1) { throw 'SQL did not return a deletion result.' }
+    if ([int]$result.Rows[0]['Deleted'] -ne 1) { throw "Message $MessageId no longer exists." }
+    [pscustomobject]@{ MessageId = $MessageId }
+}
+
+Export-ModuleMember -Function Get-ToastQueuedMessage, Remove-ToastQueuedMessage
