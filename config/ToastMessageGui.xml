@@ -6,5 +6,5 @@
   <BackgroundColor>#F4F6F8</BackgroundColor>
   <AccentColor>#145DA0</AccentColor>
   <TrustServerCertificate>True</TrustServerCertificate>
-  <AdGroupsOu></AdGroupsOu>
+  <AdGroupsOu>OU=Security Groups,OU=hogwart,DC=corp,DC=hogwart,DC=org</AdGroupsOu>
 </ToastMessageGui>
