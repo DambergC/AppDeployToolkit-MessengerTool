@@ -123,5 +123,33 @@ Describe 'Existing message browser' {
             Mock Invoke-ToastSql { throw 'Read permission denied' }
             { Get-ToastQueuedMessage -ConfigPath 'admin.xml' } | Should -Throw '*Read permission denied*'
         }
+
+        It 'deletes only the selected ID with audit identity and reports a missing row' {
+            Mock Get-ToastDeletionIdentity { 'DOMAIN\admin' }
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('Deleted', [int])
+                [void]$table.Rows.Add(1)
+                Write-Output -NoEnumerate $table
+            }
+            (Remove-ToastQueuedMessage -ConfigPath admin.xml -MessageId 42 -Confirm:$false).MessageId | Should -Be 42
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $Parameters.MessageId -eq 42 -and $Parameters.DomainUser -eq 'DOMAIN\admin' -and
+                $CommandText -match 'usp_DeleteToastMessage @MessageId = @MessageId' -and
+                $CommandText -match 'sp_set_session_context'
+            }
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('Deleted', [int])
+                [void]$table.Rows.Add(0)
+                Write-Output -NoEnumerate $table
+            }
+            { Remove-ToastQueuedMessage -ConfigPath admin.xml -MessageId 42 -Confirm:$false } | Should -Throw '*no longer exists*'
+        }
+
+        It 'does not connect when deletion is previewed' {
+            Remove-ToastQueuedMessage -ConfigPath admin.xml -MessageId 42 -WhatIf
+            Should -Invoke Import-ToastConfig -Times 0
+        }
     }
 }

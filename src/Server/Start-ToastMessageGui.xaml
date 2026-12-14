@@ -105,9 +105,12 @@
         <TabItem Header="Existing messages">
             <DockPanel Margin="12">
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="Read-only: the latest 200 queued messages, including expired and cancelled messages. Times are UTC."
+                    <TextBlock Text="The latest 200 queued messages, including expired and cancelled messages. Times are UTC."
                                TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <Button x:Name="RefreshMessages" Content="_Refresh from SQL" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="RefreshMessages" Content="_Refresh from SQL" Margin="0,0,8,10"/>
+                        <Button x:Name="DeleteMessage" Content="_Delete selected message" Margin="0,0,0,10"/>
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <TextBlock Text="Selected message body" FontWeight="SemiBold"/>
@@ -132,10 +135,38 @@
                 </DataGrid>
             </DockPanel>
         </TabItem>
+        <TabItem Header="Import AD users">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Import users recursively from an AD group into a SQL notification group. Imports are additive."
+                               TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Text="Important: clients currently target computers only. Imported users do not receive messages based on user membership."
+                               TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,12"/>
+                    <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
+                    <TextBox x:Name="ImportGroupName" MaxLength="128"/>
+                    <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
+                    <DockPanel>
+                        <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
+                        <TextBox x:Name="AdGroupSearch"/>
+                    </DockPanel>
+                    <TextBlock Text="Select an AD group below (up to 200 matches)." Margin="0,0,0,8"/>
+                </StackPanel>
+                <Button x:Name="ImportUsers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
+                        Content="_Import users" Margin="0,10,0,0"/>
+                <DataGrid x:Name="AdGroups" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserAddRows="False" SelectionMode="Single" EnableRowVirtualization="True"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}"/>
+                        <DataGridTextColumn Header="Distinguished name" Binding="{Binding DistinguishedName}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
         <TabItem Header="Configuration">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12">
-                    <TextBlock Text="Active configuration for sending and reading" FontWeight="SemiBold"/>
+                    <TextBlock Text="Active configuration for SQL operations" FontWeight="SemiBold"/>
                     <Label Target="{Binding ElementName=ConfigPath}" Content="Configuration _file (.xml or .psd1)" Padding="0"/>
                     <DockPanel>
                         <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
