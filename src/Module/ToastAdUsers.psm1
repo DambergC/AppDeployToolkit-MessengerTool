@@ -9,8 +9,10 @@ function Find-ToastADGroup {
     )
 
     Import-Module ActiveDirectory -ErrorAction Stop
-    $pattern = '*' + $Name.Trim() + '*'
-    $parameters = @{ Filter = 'Name -like $pattern'; ResultSetSize = 200; ErrorAction = 'Stop' }
+    $name = $Name.Trim()
+    $escapedName = $name.Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([string][char]0, '\00')
+    $ldapFilter = if ($escapedName.Length -eq 0) { '(name=*)' } else { "(name=*$escapedName*)" }
+    $parameters = @{ LDAPFilter = $ldapFilter; ResultSetSize = 200; ErrorAction = 'Stop' }
     if (-not [string]::IsNullOrWhiteSpace($SearchBase)) {
         $parameters.SearchBase = $SearchBase.Trim()
     }
