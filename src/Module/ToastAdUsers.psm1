@@ -3,11 +3,18 @@ Import-Module (Join-Path $PSScriptRoot 'ToastSql.psm1')
 
 function Find-ToastADGroup {
     [CmdletBinding()]
-    param([AllowEmptyString()][string]$Name = '')
+    param(
+        [AllowEmptyString()][string]$Name = '',
+        [AllowEmptyString()][string]$SearchBase = ''
+    )
 
     Import-Module ActiveDirectory -ErrorAction Stop
     $pattern = '*' + $Name.Trim() + '*'
-    Get-ADGroup -Filter 'Name -like $pattern' -ResultSetSize 200 -ErrorAction Stop |
+    $parameters = @{ Filter = 'Name -like $pattern'; ResultSetSize = 200; ErrorAction = 'Stop' }
+    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) {
+        $parameters.SearchBase = $SearchBase.Trim()
+    }
+    Get-ADGroup @parameters |
         Sort-Object Name |
         Select-Object Name, DistinguishedName
 }

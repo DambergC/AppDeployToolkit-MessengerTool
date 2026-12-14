@@ -8,7 +8,7 @@ Describe 'GUI XML configuration' {
     BeforeEach {
         $xmlPath = Join-Path $TestDrive 'settings.xml'
         $settings = ConvertTo-ToastGuiConfig -SqlServer ' sql01.example.test ' -SqlDatabase 'Toast & More' `
-            -SqlPort '1433' -BackgroundColor '#f4f6f8' -AccentColor '#145da0'
+            -SqlPort '1433' -BackgroundColor '#f4f6f8' -AccentColor '#145da0' -AdGroupsOu ' OU=Groups & Teams,DC=test '
     }
 
     It 'round trips XML, replaces an existing file, and supplies secure sender settings' {
@@ -21,6 +21,7 @@ Describe 'GUI XML configuration' {
         $loaded.SqlPort | Should -Be 1433
         $loaded.BackgroundColor | Should -Be '#F4F6F8'
         $loaded.AccentColor | Should -Be '#145DA0'
+        $loaded.AdGroupsOu | Should -Be 'OU=Groups & Teams,DC=test'
         $loaded.UseIntegratedSecurity | Should -BeTrue
         $loaded.Encrypt | Should -BeTrue
         $loaded.TrustServerCertificate | Should -BeFalse
@@ -49,7 +50,9 @@ Describe 'GUI XML configuration' {
 
     It 'defaults existing XML without TrustServerCertificate to certificate validation' {
         Set-Content -LiteralPath $xmlPath -Value '<ToastMessageGui version="1"><SqlServer>sql01</SqlServer><SqlDatabase>Toast</SqlDatabase><SqlPort>1433</SqlPort><BackgroundColor>#FFFFFF</BackgroundColor><AccentColor>#000000</AccentColor></ToastMessageGui>'
-        (Import-ToastGuiConfig -Path $xmlPath).TrustServerCertificate | Should -BeFalse
+        $loaded = Import-ToastGuiConfig -Path $xmlPath
+        $loaded.TrustServerCertificate | Should -BeFalse
+        $loaded.AdGroupsOu | Should -BeNullOrEmpty
     }
 
     It 'rejects invalid <Field> without modifying an existing file' -ForEach @(

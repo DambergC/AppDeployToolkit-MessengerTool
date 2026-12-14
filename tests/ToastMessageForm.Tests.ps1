@@ -128,7 +128,7 @@ Describe 'WPF composer layout' {
         Import-Module (Join-Path $PSScriptRoot '../src/Module/ToastGuiConfig.psm1') -Force
         $guiPath = Join-Path $TestDrive 'smoke-gui.xml'
         $guiSettings = ConvertTo-ToastGuiConfig -SqlServer 'sql.example.test' -SqlDatabase 'Toast' `
-            -SqlPort '1433' -BackgroundColor '#000000' -AccentColor '#123456'
+            -SqlPort '1433' -BackgroundColor '#000000' -AccentColor '#123456' -AdGroupsOu 'OU=Groups,DC=test'
         Save-ToastGuiConfig -Path $guiPath -Config $guiSettings
         $powerShell = [PowerShell]::Create()
         $runspace = [runspacefactory]::CreateRunspace()
@@ -155,6 +155,7 @@ Describe 'WPF composer layout' {
                         if ($null -eq $composer) { throw 'Composer did not open.' }
                         $probeState.Visited = $true
                         if ($composer.FindName('SqlServer').Text -ne 'sql.example.test' -or
+                            $composer.FindName('AdGroupsOu').Text -ne 'OU=Groups,DC=test' -or
                             $composer.Background.Color.ToString() -ne '#FF000000' -or
                             $composer.FindName('HeaderTitle').Foreground.Color.ToString() -ne '#FFFFFFFF') {
                             throw 'Saved configuration and dark theme were not applied.'
@@ -167,8 +168,13 @@ Describe 'WPF composer layout' {
                             throw 'Message browser controls were not found.'
                         }
                         $tabs.SelectedIndex = 2
-                        if ($null -eq $composer.FindName('AdGroups') -or $null -eq $composer.FindName('ImportUsers')) {
+                        if ($composer.FindName('AdGroups') -isnot [Windows.Controls.ComboBox] -or $null -eq $composer.FindName('ImportUsers')) {
                             throw 'AD user import controls were not found.'
+                        }
+                        $composer.FindName('AdGroups').ItemsSource = @([pscustomobject]@{ DistinguishedName = 'CN=Pilot,OU=Groups,DC=test' })
+                        $composer.FindName('AdGroupsOu').Text = 'OU=Other,DC=test'
+                        if ($null -ne $composer.FindName('AdGroups').ItemsSource) {
+                            throw 'Changing the AD groups OU did not clear the previous results.'
                         }
                         $tabs.SelectedIndex = 3
                         if ($null -eq $composer.FindName('SaveSettings') -or $null -eq $composer.FindName('SqlServer')) {

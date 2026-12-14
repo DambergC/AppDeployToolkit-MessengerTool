@@ -8,6 +8,7 @@ function ConvertTo-ToastGuiConfig {
         [AllowEmptyString()][string]$SqlPort,
         [AllowEmptyString()][string]$BackgroundColor,
         [AllowEmptyString()][string]$AccentColor,
+        [AllowEmptyString()][string]$AdGroupsOu = '',
         [bool]$TrustServerCertificate = $false
     )
 
@@ -34,6 +35,7 @@ function ConvertTo-ToastGuiConfig {
         CommandTimeoutSeconds = 15
         BackgroundColor = $BackgroundColor.ToUpperInvariant()
         AccentColor = $AccentColor.ToUpperInvariant()
+        AdGroupsOu = $AdGroupsOu.Trim()
     }
 }
 
@@ -59,7 +61,7 @@ function Import-ToastGuiConfig {
     if ($null -eq $root -or $root.Name -ne 'ToastMessageGui' -or $root.NamespaceURI -ne '' -or $root.GetAttribute('version') -ne '1' -or $root.Attributes.Count -ne 1) {
         throw 'Invalid GUI configuration XML root or version.'
     }
-    $names = @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate')
+    $names = @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate','AdGroupsOu')
     $values = @{}
     foreach ($node in $root.ChildNodes) {
         if ($node.NodeType -in @([System.Xml.XmlNodeType]::Whitespace, [System.Xml.XmlNodeType]::Comment)) { continue }
@@ -90,7 +92,7 @@ function Save-ToastGuiConfig {
     )
     $validated = ConvertTo-ToastGuiConfig -SqlServer $Config.SqlServer -SqlDatabase $Config.SqlDatabase `
         -SqlPort ([string]$Config.SqlPort) -BackgroundColor $Config.BackgroundColor -AccentColor $Config.AccentColor `
-        -TrustServerCertificate $Config.TrustServerCertificate
+        -TrustServerCertificate $Config.TrustServerCertificate -AdGroupsOu $Config.AdGroupsOu
     $destination = [IO.Path]::GetFullPath($Path)
     if ([IO.Path]::GetExtension($destination) -ne '.xml') { throw 'GUI configuration must use an .xml extension.' }
     $directory = [IO.Path]::GetDirectoryName($destination)
@@ -105,7 +107,7 @@ function Save-ToastGuiConfig {
             $writer.WriteStartDocument()
             $writer.WriteStartElement('ToastMessageGui')
             $writer.WriteAttributeString('version', '1')
-            foreach ($name in @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate')) {
+            foreach ($name in @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate','AdGroupsOu')) {
                 $writer.WriteElementString($name, [string]$validated[$name])
             }
             $writer.WriteEndElement()

@@ -5,7 +5,7 @@ BeforeDiscovery {
 Describe 'AD user import' {
     InModuleScope ToastAdUsers {
         BeforeAll {
-            function Get-ADGroup { param($Identity, $Filter, $ResultSetSize) }
+            function Get-ADGroup { param($Identity, $Filter, $ResultSetSize, $SearchBase) }
             function Get-ADGroupMember { param($Identity, [switch]$Recursive) }
         }
         BeforeEach {
@@ -31,6 +31,24 @@ Describe 'AD user import' {
             Should -Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter {
                 $Filter -eq 'Name -like $pattern' -and $ResultSetSize -eq 200
             }
+        }
+
+        It 'limits group searches to the configured OU and propagates AD errors' {
+            @(Find-ToastADGroup -Name 'Pilot' -SearchBase ' OU=Groups,DC=test ').Count | Should -Be 1
+            Should -Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter {
+                $Filter -eq 'Name -like $pattern' -and $ResultSetSize -eq 200 -and $SearchBase -eq 'OU=Groups,DC=test'
+            }
+            Mock Get-ADGroup { throw 'Invalid search base' }
+            { Find-ToastADGroup -SearchBase 'OU=Missing,DC=test' } | Should -Throw '*Invalid search base*'
+        }
+
+        It 'omits the search base when no OU is configured' {
+            Mock Get-ADGroup {
+                if ($PSBoundParameters.ContainsKey('SearchBase')) { throw 'Unexpected search base' }
+                [pscustomobject]@{ Name = 'Pilot'; DistinguishedName = 'CN=Pilot,DC=test' }
+            }
+            Find-ToastADGroup -SearchBase ' ' | Out-Null
+            Should -Invoke Get-ADGroup -Times 1 -Exactly
         }
 
         It 'imports recursive users with escaped XML into the specified SQL group' {

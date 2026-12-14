@@ -6,4 +6,5 @@
   <BackgroundColor>#F4F6F8</BackgroundColor>
   <AccentColor>#145DA0</AccentColor>
   <TrustServerCertificate>True</TrustServerCertificate>
+  <AdGroupsOu></AdGroupsOu>
 </ToastMessageGui>

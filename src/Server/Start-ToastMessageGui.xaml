@@ -8,6 +8,16 @@
             <Setter Property="Padding" Value="7,5"/>
             <Setter Property="Margin" Value="0,3,0,10"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="ComboBox">
             <Setter Property="Padding" Value="7,5"/>
@@ -17,6 +27,31 @@
         <Style TargetType="Button">
             <Setter Property="Padding" Value="16,7"/>
             <Setter Property="MinWidth" Value="100"/>
+            <Setter Property="Background" Value="#E2E8F0"/>
+            <Setter Property="BorderBrush" Value="#94A3B8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
     <DockPanel Margin="24">
@@ -136,7 +171,7 @@
             </DockPanel>
         </TabItem>
         <TabItem Header="Import AD users">
-            <DockPanel Margin="12">
+            <DockPanel Margin="12" LastChildFill="False">
                 <StackPanel DockPanel.Dock="Top">
                     <TextBlock Text="Import users recursively from an AD group into a SQL notification group. Imports are additive."
                                TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -149,18 +184,12 @@
                         <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
                         <TextBox x:Name="AdGroupSearch"/>
                     </DockPanel>
-                    <TextBlock Text="Select an AD group below (up to 200 matches)." Margin="0,0,0,8"/>
+                    <Label Target="{Binding ElementName=AdGroups}" Content="Select an AD _group (up to 200 matches)" Padding="0"/>
+                    <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
+                              ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
                 </StackPanel>
                 <Button x:Name="ImportUsers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
                         Content="_Import users" Margin="0,10,0,0"/>
-                <DataGrid x:Name="AdGroups" IsReadOnly="True" AutoGenerateColumns="False"
-                          CanUserAddRows="False" SelectionMode="Single" EnableRowVirtualization="True"
-                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Name" Binding="{Binding Name}"/>
-                        <DataGridTextColumn Header="Distinguished name" Binding="{Binding DistinguishedName}"/>
-                    </DataGrid.Columns>
-                </DataGrid>
             </DockPanel>
         </TabItem>
         <TabItem Header="Configuration">
@@ -186,6 +215,10 @@
                               ToolTip="Use only when you intentionally trust this server. Prefer installing the issuing CA certificate in Windows."/>
                     <TextBlock Text="This bypasses certificate chain and name validation and can expose the connection to interception. Prefer fixing the server certificate or installing its issuing CA."
                                TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,10"/>
+                    <Label Target="{Binding ElementName=AdGroupsOu}" Content="AD groups OU distinguished name (optional)" Padding="0"/>
+                    <TextBox x:Name="AdGroupsOu" ToolTip="For example: OU=Groups,DC=example,DC=com"/>
+                    <TextBlock Text="Searches this OU and its child containers. Leave blank to search the default domain."
+                               TextWrapping="Wrap" Margin="0,0,0,10"/>
                     <Label Target="{Binding ElementName=BackgroundColor}" Content="Window background color (#RRGGBB)" Padding="0"/>
                     <TextBox x:Name="BackgroundColor" Text="#F4F6F8" MaxLength="7"/>
                     <Label Target="{Binding ElementName=AccentColor}" Content="Queue button accent color (#RRGGBB)" Padding="0"/>
