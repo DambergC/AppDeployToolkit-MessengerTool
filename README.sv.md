@@ -54,7 +54,7 @@ Redigera respektive lokal fil med statiska värden (`Import-PowerShellDataFile` 
 }
 ```
 
-Ange samma SQL-server, port och databas i båda konfigurationerna. `ClientName = $null` använder lokalt datornamn, vilket ska matcha importerad AD-dators **Name**, inte DNSHostName. Behåll `Encrypt = $true` och `TrustServerCertificate = $false`; åtgärda certifikatkedja/namn i stället för att kringgå valideringen.
+Ange samma SQL-server, port och databas i båda konfigurationerna. `ClientName = $null` använder lokalt datornamn, vilket ska matcha importerad AD-dators **Name**, inte DNSHostName. Behåll `Encrypt = $true` och `TrustServerCertificate = $false` som standard. Om du avsiktligt litar på en SQL-server med ett obetrott/självsignerat certifikat kan `TrustServerCertificate = $true` i respektive dators konfiguration kringgå kontrollen av certifikatkedja och servernamn; använd endast för en kontrollerad server. Administrationsgränssnittet har även detta val för XML-konfiguration. Installera helst utfärdarens CA-certifikat på varje anslutande dator.
 
 ## 2. Skapa en tom databas och installera SQL
 
@@ -196,7 +196,7 @@ powershell.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-Messenge
 pwsh.exe -NoProfile -STA -File "C:\Program Files\AppDeployToolkit-MessengerTool\src\Server\Start-ToastMessageGui.ps1"
 ```
 
-Fliken **Configuration** väljer aktiv konfiguration för både sändning och läsning: antingen befintlig `.psd1` eller GUI:ts XML-fil. För XML, ange SQL-server, databas, TCP-port och fönster-/knappfärger (`#RRGGBB`) och välj **Save XML settings**. Sparningen aktiverar filen och ändrar endast administrationsgränssnittets färger, inte klientdialogerna; välj en knappfärg med god kontrast mot vit text. XML använder Windows-autentisering, krypterad SQL-anslutning med certifikatvalidering och 15 sekunders tidsgräns för anslutning och kommando. Inga lösenord sparas i XML. Använd `.psd1` för SQL-autentisering eller andra TLS-/timeoutinställningar.
+Fliken **Configuration** väljer aktiv konfiguration för både sändning och läsning: antingen befintlig `.psd1` eller GUI:ts XML-fil. För XML, ange SQL-server, databas, TCP-port och fönster-/knappfärger (`#RRGGBB`) och välj **Save XML settings**. Sparningen aktiverar filen och ändrar endast administrationsgränssnittets färger, inte klientdialogerna; välj en knappfärg med god kontrast mot vit text. XML använder Windows-autentisering, krypterad SQL och 15 sekunders tidsgräns för anslutning och kommando. Certifikatvalidering är aktiverad som standard. Alternativet **Trust the SQL server certificate without validation** kringgår kontroll av certifikatkedja och servernamn och är osäkert; använd det endast om du avsiktligt litar på SQL-servern och inte kan installera utfärdarens CA-certifikat i Windows. Åtgärda helst servercertifikatet eller installera CA-certifikatet. Inga lösenord sparas i XML. Använd `.psd1` för SQL-autentisering eller andra TLS-/timeoutinställningar.
 
 Den föreslagna XML-filen `%LOCALAPPDATA%\ToastMessageGui.xml` laddas automatiskt vid start om den finns; annars används `config\admin.local.psd1`. Ange en annan fil med `-ConfigPath` eller **Browse**. **Browse** läser även in XML-inställningarna och färgerna; manuell ändring av sökvägen fyller inte i fälten. Skydda båda konfigurationsformaten mot obehöriga ändringar och distribuera dem inte till klienter.
 

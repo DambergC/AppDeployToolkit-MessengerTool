@@ -36,6 +36,22 @@ Describe 'GUI XML configuration' {
         $connection.TrustServerCertificate | Should -BeFalse
     }
 
+    It 'persists opt-in server-certificate trust and applies it to the SQL connection' {
+        $settings = ConvertTo-ToastGuiConfig -SqlServer 'sql01.example.test' -SqlDatabase 'Toast' `
+            -SqlPort '1433' -BackgroundColor '#FFFFFF' -AccentColor '#000000' -TrustServerCertificate $true
+        Save-ToastGuiConfig -Path $xmlPath -Config $settings
+        $loaded = Import-ToastGuiConfig -Path $xmlPath
+        $loaded.TrustServerCertificate | Should -BeTrue
+        $senderConfig = Import-ToastConfig -Path $xmlPath -RequiredProperties @('SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt','TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds')
+        $connection = [System.Data.SqlClient.SqlConnectionStringBuilder]::new((Get-ToastConnectionString $senderConfig))
+        $connection.TrustServerCertificate | Should -BeTrue
+    }
+
+    It 'defaults existing XML without TrustServerCertificate to certificate validation' {
+        Set-Content -LiteralPath $xmlPath -Value '<ToastMessageGui version="1"><SqlServer>sql01</SqlServer><SqlDatabase>Toast</SqlDatabase><SqlPort>1433</SqlPort><BackgroundColor>#FFFFFF</BackgroundColor><AccentColor>#000000</AccentColor></ToastMessageGui>'
+        (Import-ToastGuiConfig -Path $xmlPath).TrustServerCertificate | Should -BeFalse
+    }
+
     It 'rejects invalid <Field> without modifying an existing file' -ForEach @(
         @{ Field = 'SqlServer'; Value = ' ' }
         @{ Field = 'SqlDatabase'; Value = '' }
@@ -57,6 +73,7 @@ Describe 'GUI XML configuration' {
         @{ Xml = '<ToastMessageGui version="1"><SqlServer>a</SqlServer><SqlServer>b</SqlServer></ToastMessageGui>' }
         @{ Xml = '<ToastMessageGui version="1"><SqlServer>a</SqlServer><Password>x</Password></ToastMessageGui>' }
         @{ Xml = '<ToastMessageGui version="1"><SqlServer>a</SqlServer><SqlDatabase>b</SqlDatabase><SqlPort>1433</SqlPort><BackgroundColor>#FFFFFF</BackgroundColor><AccentColor>#000000</AccentColor><Encrypt>false</Encrypt></ToastMessageGui>' }
+        @{ Xml = '<ToastMessageGui version="1"><SqlServer>a</SqlServer><SqlDatabase>b</SqlDatabase><SqlPort>1433</SqlPort><BackgroundColor>#FFFFFF</BackgroundColor><AccentColor>#000000</AccentColor><TrustServerCertificate>sometimes</TrustServerCertificate></ToastMessageGui>' }
         @{ Xml = '<ToastMessageGui version="2"></ToastMessageGui>' }
     ) {
         Set-Content -LiteralPath $xmlPath -Value $Xml

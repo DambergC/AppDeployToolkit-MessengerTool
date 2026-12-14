@@ -7,7 +7,8 @@ function ConvertTo-ToastGuiConfig {
         [AllowEmptyString()][string]$SqlDatabase,
         [AllowEmptyString()][string]$SqlPort,
         [AllowEmptyString()][string]$BackgroundColor,
-        [AllowEmptyString()][string]$AccentColor
+        [AllowEmptyString()][string]$AccentColor,
+        [bool]$TrustServerCertificate = $false
     )
 
     foreach ($field in @(@{ Name = 'SQL server'; Value = $SqlServer }, @{ Name = 'SQL database'; Value = $SqlDatabase })) {
@@ -28,7 +29,7 @@ function ConvertTo-ToastGuiConfig {
         SqlPort = $port
         UseIntegratedSecurity = $true
         Encrypt = $true
-        TrustServerCertificate = $false
+        TrustServerCertificate = $TrustServerCertificate
         ConnectTimeoutSeconds = 15
         CommandTimeoutSeconds = 15
         BackgroundColor = $BackgroundColor.ToUpperInvariant()
@@ -58,7 +59,7 @@ function Import-ToastGuiConfig {
     if ($null -eq $root -or $root.Name -ne 'ToastMessageGui' -or $root.NamespaceURI -ne '' -or $root.GetAttribute('version') -ne '1' -or $root.Attributes.Count -ne 1) {
         throw 'Invalid GUI configuration XML root or version.'
     }
-    $names = @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor')
+    $names = @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate')
     $values = @{}
     foreach ($node in $root.ChildNodes) {
         if ($node.NodeType -in @([System.Xml.XmlNodeType]::Whitespace, [System.Xml.XmlNodeType]::Comment)) { continue }
@@ -69,9 +70,15 @@ function Import-ToastGuiConfig {
         }
         $values[$node.Name] = $node.InnerText
     }
-    foreach ($name in $names) {
+    foreach ($name in @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor')) {
         if (-not $values.ContainsKey($name)) { throw "GUI configuration XML is missing $name." }
     }
+    $trustServerCertificate = $false
+    if ($values.ContainsKey('TrustServerCertificate') -and
+            -not [bool]::TryParse([string]$values['TrustServerCertificate'], [ref]$trustServerCertificate)) {
+        throw 'GUI configuration XML TrustServerCertificate must be true or false.'
+    }
+    $values['TrustServerCertificate'] = $trustServerCertificate
     return ConvertTo-ToastGuiConfig @values
 }
 
@@ -82,7 +89,8 @@ function Save-ToastGuiConfig {
         [Parameter(Mandatory)][hashtable]$Config
     )
     $validated = ConvertTo-ToastGuiConfig -SqlServer $Config.SqlServer -SqlDatabase $Config.SqlDatabase `
-        -SqlPort ([string]$Config.SqlPort) -BackgroundColor $Config.BackgroundColor -AccentColor $Config.AccentColor
+        -SqlPort ([string]$Config.SqlPort) -BackgroundColor $Config.BackgroundColor -AccentColor $Config.AccentColor `
+        -TrustServerCertificate $Config.TrustServerCertificate
     $destination = [IO.Path]::GetFullPath($Path)
     if ([IO.Path]::GetExtension($destination) -ne '.xml') { throw 'GUI configuration must use an .xml extension.' }
     $directory = [IO.Path]::GetDirectoryName($destination)
@@ -97,7 +105,7 @@ function Save-ToastGuiConfig {
             $writer.WriteStartDocument()
             $writer.WriteStartElement('ToastMessageGui')
             $writer.WriteAttributeString('version', '1')
-            foreach ($name in @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor')) {
+            foreach ($name in @('SqlServer','SqlDatabase','SqlPort','BackgroundColor','AccentColor','TrustServerCertificate')) {
                 $writer.WriteElementString($name, [string]$validated[$name])
             }
             $writer.WriteEndElement()
