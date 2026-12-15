@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Client message composer" Width="780" Height="860"
-        MinWidth="620" MinHeight="540" WindowStartupLocation="CenterScreen"
+        Title="Client message composer" Width="1100" Height="780"
+        MinWidth="1000" MinHeight="740" WindowStartupLocation="CenterScreen"
         Background="#F4F6F8" FontFamily="Segoe UI" FontSize="14">
     <Window.Resources>
         <Style TargetType="TextBox">
@@ -75,66 +75,40 @@
         <DockPanel Margin="12">
         <Button x:Name="Queue" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
                 Content="_Queue message" Background="#145DA0" Foreground="White" Margin="0,12,0,0"/>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="Form" Margin="0,0,12,0">
-                <Label Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required)" Padding="0"/>
-                <TextBox x:Name="GroupName" MaxLength="128" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
-                <Label Target="{Binding ElementName=MessageTitle}" Content="_Title (required, up to 200 characters)" Padding="0"/>
-                <TextBox x:Name="MessageTitle" MaxLength="200"/>
-                <Label Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional)" Padding="0"/>
-                <TextBox x:Name="Subtitle" MaxLength="200"/>
-                <Label Target="{Binding ElementName=Body}" Content="_Message (required, up to 4000 characters)" Padding="0"/>
-                <TextBox x:Name="Body" MaxLength="4000" Height="130" AcceptsReturn="True"
+        <Grid x:Name="Form">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Label Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required, max 10)" Padding="0"/>
+                <TextBox x:Name="GroupName" MaxLength="10" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
+                <Label Target="{Binding ElementName=MessageTitle}" Content="_Title (required, max 50 characters)" Padding="0"/>
+                <TextBox x:Name="MessageTitle" MaxLength="50"/>
+                <Label Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional, max 50 characters)" Padding="0"/>
+                <TextBox x:Name="Subtitle" MaxLength="50"/>
+                <Label Target="{Binding ElementName=Body}" Content="_Message (required, max 400 characters)" Padding="0"/>
+                <TextBox x:Name="Body" MaxLength="400" Height="130" AcceptsReturn="True"
                          TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
-                <Label Target="{Binding ElementName=AcknowledgeButtonText}" Content="Acknowledgement _button text (blank uses the client default)" Padding="0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <Label Target="{Binding ElementName=AcknowledgeButtonText}" Content="Acknowledgement _button text (optional)" Padding="0"/>
                 <TextBox x:Name="AcknowledgeButtonText" MaxLength="200"/>
-                <TextBlock Text="Expiry" FontWeight="SemiBold" Margin="0,8,0,4"/>
-                <ComboBox x:Name="ExpiryMode" SelectedIndex="0" Margin="0,3,0,10"
-                          AutomationProperties.Name="Expiry mode">
-                    <ComboBoxItem Content="Duration" Tag="Duration"/>
-                    <ComboBoxItem Content="Explicit timestamp" Tag="Timestamp"/>
-                </ComboBox>
-                <StackPanel x:Name="DurationPanel">
-                    <Label Target="{Binding ElementName=ActiveDuration}" Content="Active _duration from SQL queue time" Padding="0"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBox x:Name="ActiveDuration" Text="2" Width="110"/>
-                        <ComboBox x:Name="DurationUnit" SelectedIndex="1" AutomationProperties.Name="Duration unit">
-                            <ComboBoxItem Content="Days"/>
-                            <ComboBoxItem Content="Hours"/>
-                            <ComboBoxItem Content="Minutes"/>
-                        </ComboBox>
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel x:Name="TimestampPanel" Visibility="Collapsed">
-                    <Label Target="{Binding ElementName=ExpiresUtc}" Content="E_xpiry timestamp with timezone (ISO 8601)" Padding="0"/>
-                    <TextBox x:Name="ExpiresUtc" ToolTip="For example: 2027-01-15T17:00:00Z or 2027-01-15T18:00:00+01:00"/>
-                </StackPanel>
-                <CheckBox x:Name="RepeatEnabled" Content="_Repeat until the acknowledgement count is reached" Margin="0,8,0,8"/>
-                <StackPanel x:Name="RepeatPanel" IsEnabled="False">
-                    <TextBlock Text="Repetitions never extend expiry. The total includes the first display."
-                               TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,5"/>
-                    <WrapPanel>
-                        <StackPanel>
-                            <Label Target="{Binding ElementName=RepeatInterval}" Content="Repeat _interval" Padding="0"/>
-                            <TextBox x:Name="RepeatInterval" Text="5" Width="110"/>
-                        </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="Unit" Margin="8,0,0,0"/>
-                            <ComboBox x:Name="RepeatUnit" SelectedIndex="1" AutomationProperties.Name="Repeat interval unit">
-                                <ComboBoxItem Content="Seconds"/>
-                                <ComboBoxItem Content="Minutes"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <StackPanel Margin="16,0,0,0">
-                            <Label Target="{Binding ElementName=RepeatCount}" Content="Total acknowledgement _count (at least 2)" Padding="0"/>
-                            <TextBox x:Name="RepeatCount" Text="2"/>
-                        </StackPanel>
-                    </WrapPanel>
+                <TextBlock Text="Blank button text uses the client default." TextWrapping="Wrap" Foreground="#475569"/>
+                <TextBlock Text="Expiry - explicit timestamp (UTC)" FontWeight="SemiBold" Margin="0,20,0,8"/>
+                <Label Target="{Binding ElementName=ExpiryDate}" Content="Expiry _date (UTC)" Padding="0"/>
+                <DatePicker x:Name="ExpiryDate" Margin="0,3,0,10"/>
+                <TextBlock Text="Expiry time (24-hour UTC)" Margin="0,0,0,3"/>
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="ExpiryHour" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry hour UTC"/>
+                    <TextBlock Text=":" Margin="8,7"/>
+                    <ComboBox x:Name="ExpiryMinute" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry minute UTC"/>
                 </StackPanel>
                 <CheckBox x:Name="CheckSqlPort" Content="Check SQL TCP port before queueing" IsChecked="True" Margin="0,8,0,0"
                           ToolTip="Disabling this precheck does not bypass SQL authentication or TLS validation."/>
             </StackPanel>
-        </ScrollViewer>
+        </Grid>
         </DockPanel>
         </TabItem>
         <TabItem Header="Existing messages">
@@ -163,8 +137,6 @@
                         <DataGridTextColumn Header="Subtitle" Binding="{Binding Subtitle}"/>
                         <DataGridTextColumn Header="Created UTC" Binding="{Binding CreatedUtc}"/>
                         <DataGridTextColumn Header="Expires UTC" Binding="{Binding ExpiresUtc}"/>
-                        <DataGridTextColumn Header="Repeat seconds" Binding="{Binding RepeatIntervalSeconds}"/>
-                        <DataGridTextColumn Header="Count" Binding="{Binding RepeatCount}"/>
                         <DataGridCheckBoxColumn Header="Cancelled" Binding="{Binding IsCancelled}"/>
                     </DataGrid.Columns>
                 </DataGrid>
@@ -172,14 +144,24 @@
         </TabItem>
         <TabItem Header="Import AD computers">
             <DockPanel Margin="12">
-                <Button x:Name="ImportComputers" DockPanel.Dock="Bottom" HorizontalAlignment="Right"
-                        Content="_Import computers" Margin="0,10,0,0"/>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <Button x:Name="ImportComputers" HorizontalAlignment="Right" Content="_Import computers" Margin="0,0,0,10"/>
+                    <Button x:Name="ShowGroupComputers" HorizontalAlignment="Left" Content="_Show computers in SQL group" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="GroupComputersSummary" Text="Enter a SQL group name above to list its saved computer memberships." TextWrapping="Wrap"/>
+                    <DataGrid x:Name="GroupComputers" IsReadOnly="True" AutoGenerateColumns="False"
+                              CanUserAddRows="False" Height="150" Margin="0,5,0,0" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Computer name" Binding="{Binding ComputerName}" Width="*"/>
+                            <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="Import AD computers into a SQL notification group. Imports are additive and do not remove existing members."
                                    TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
-                        <TextBox x:Name="ImportGroupName" MaxLength="128"/>
+                        <TextBox x:Name="ImportGroupName" MaxLength="10"/>
                         <Label Target="{Binding ElementName=AdImportMode}" Content="AD selection _mode" Padding="0"/>
                         <ComboBox x:Name="AdImportMode" SelectedIndex="0" Margin="0,3,0,10">
                             <ComboBoxItem Content="AD group" Tag="Group"/>
@@ -207,7 +189,49 @@
                 </ScrollViewer>
             </DockPanel>
         </TabItem>
-        <TabItem Header="Configuration">
+        <TabItem Header="Message Template">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Save reusable message content to SQL. Group and expiry are selected when queueing." TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="24"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Label Target="{Binding ElementName=TemplateName}" Content="Template _name (required, max 200)" Padding="0"/>
+                            <TextBox x:Name="TemplateName" MaxLength="200"/>
+                            <Label Target="{Binding ElementName=TemplateTitle}" Content="Title (required, max 50 characters)" Padding="0"/>
+                            <TextBox x:Name="TemplateTitle" MaxLength="50"/>
+                            <Label Target="{Binding ElementName=TemplateSubtitle}" Content="Subtitle (optional, max 50 characters)" Padding="0"/>
+                            <TextBox x:Name="TemplateSubtitle" MaxLength="50"/>
+                            <Label Target="{Binding ElementName=TemplateButtonText}" Content="Acknowledgement button text (optional)" Padding="0"/>
+                            <TextBox x:Name="TemplateButtonText" MaxLength="200"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <Label Target="{Binding ElementName=TemplateBody}" Content="Message (required, max 400 characters)" Padding="0"/>
+                            <TextBox x:Name="TemplateBody" MaxLength="400" Height="130" AcceptsReturn="True"
+                                     TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                            <Button x:Name="SaveTemplate" Content="_Save new template" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                        <Button x:Name="RefreshTemplates" Content="_Refresh templates" Margin="0,0,8,0"/>
+                        <Button x:Name="UseTemplate" Content="_Use selected in Create message"/>
+                    </StackPanel>
+                </StackPanel>
+                <DataGrid x:Name="Templates" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                          SelectionMode="Single" EnableRowVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ID" Binding="{Binding TemplateId}"/>
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+                        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
+        <TabItem x:Name="ConfigurationTab" Header="Configuration">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12">
                     <TextBlock Text="Active configuration for SQL operations" FontWeight="SemiBold"/>

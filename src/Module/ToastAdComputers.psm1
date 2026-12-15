@@ -76,4 +76,33 @@ function Import-ToastADComputers {
     [pscustomobject]@{ GroupName = $GroupName; ComputerCount = [int]$result.Rows[0]['ComputerCount'] }
 }
 
-Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADComputers
+function Get-ToastGroupComputer {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter(Mandatory)][ValidateLength(1,128)][string]$GroupName
+    )
+
+    $group = $GroupName.Trim()
+    if ([string]::IsNullOrWhiteSpace($group)) { throw 'Enter a SQL notification group name.' }
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $query = @'
+SELECT c.ComputerName, c.IsActive
+FROM dbo.ToastClient AS c
+INNER JOIN dbo.ToastClientGroup AS cg ON cg.ClientId = c.ClientId
+INNER JOIN dbo.ToastGroup AS g ON g.GroupId = cg.GroupId
+WHERE g.GroupName = @GroupName
+ORDER BY c.ComputerName;
+'@
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) -CommandText $query `
+        -Parameters @{ GroupName = $group } -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    foreach ($row in $result.Rows) {
+        [pscustomobject]@{ ComputerName = $row.ComputerName; IsActive = $row.IsActive }
+    }
+}
+
+Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADComputers, Get-ToastGroupComputer

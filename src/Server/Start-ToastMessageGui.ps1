@@ -54,8 +54,15 @@ $state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
 $adComputersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdComputers.psm1'
+$templateModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageTemplate.psm1'
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [timespan]::FromMilliseconds(150)
+$controls.ExpiryHour.ItemsSource = @(0..23 | ForEach-Object { $_.ToString('00') })
+$controls.ExpiryMinute.ItemsSource = @(0..59 | ForEach-Object { $_.ToString('00') })
+$initialExpiry = [datetime]::UtcNow.AddHours(2)
+$controls.ExpiryDate.SelectedDate = $initialExpiry.Date
+$controls.ExpiryHour.SelectedIndex = $initialExpiry.Hour
+$controls.ExpiryMinute.SelectedIndex = $initialExpiry.Minute
 
 function Set-ToastGuiConfigControls {
     param([hashtable]$Settings)
@@ -78,6 +85,9 @@ function Set-ToastGuiConfigControls {
 
 $controls.ConfigPath.Add_TextChanged({
     $controls.Messages.ItemsSource = $null
+    $controls.Templates.ItemsSource = $null
+    $controls.GroupComputers.ItemsSource = $null
+    $controls.GroupComputersSummary.Text = 'Enter a SQL group name above to list its saved computer memberships.'
     $controls.AdGroups.ItemsSource = $null
     $state.GroupsLoaded = $false
 })
@@ -88,7 +98,7 @@ if ([IO.Path]::GetExtension($ConfigPath) -eq '.xml') {
     }
     catch {
         $controls.Status.Text = "Could not load GUI configuration: $($_.Exception.Message)"
-        $controls.Tabs.SelectedIndex = 3
+        $controls.ConfigurationTab.IsSelected = $true
     }
 }
 
@@ -139,14 +149,6 @@ $controls.SaveSettings.Add_Click({
         $controls.Status.Text = "Could not save GUI configuration: $($_.Exception.Message)"
     }
 })
-$controls.ExpiryMode.Add_SelectionChanged({
-    $timestamp = $controls.ExpiryMode.SelectedItem.Tag -eq 'Timestamp'
-    $controls.DurationPanel.Visibility = if ($timestamp) { 'Collapsed' } else { 'Visible' }
-    $controls.TimestampPanel.Visibility = if ($timestamp) { 'Visible' } else { 'Collapsed' }
-})
-$controls.RepeatEnabled.Add_Click({
-    $controls.RepeatPanel.IsEnabled = [bool]$controls.RepeatEnabled.IsChecked
-})
 $controls.Close.Add_Click({ $window.Close() })
 $window.Add_Closing({
     param($closingWindow, $closingEvent)
@@ -173,6 +175,9 @@ function Start-ToastGuiWorker {
                 'Delete' { Remove-ToastQueuedMessage @Parameters -Confirm:$false }
                 'FindGroups' { Find-ToastADGroup @Parameters }
                 'ImportComputers' { Import-ToastADComputers @Parameters }
+                'GroupComputers' { Get-ToastGroupComputer @Parameters }
+                'ReadTemplates' { Get-ToastMessageTemplate @Parameters }
+                'SaveTemplate' { Save-ToastMessageTemplate @Parameters }
                 default { throw "Unknown GUI operation: $Operation" }
             }
         }).AddArgument($Operation).AddArgument($ModulePath).AddArgument($Parameters)
@@ -268,8 +273,8 @@ $controls.AdImportMode.Add_SelectionChanged({
 $controls.ImportComputers.Add_Click({
     if ($null -ne $state.Worker) { return }
     $groupName = $controls.ImportGroupName.Text.Trim()
-    if ([string]::IsNullOrWhiteSpace($groupName)) {
-        $controls.Status.Text = 'Enter a SQL notification group name.'
+    if ([string]::IsNullOrWhiteSpace($groupName) -or $groupName.Length -gt 10) {
+        $controls.Status.Text = 'Enter a SQL notification group name of 1-10 characters.'
         return
     }
     $mode = [string]$controls.AdImportMode.SelectedItem.Tag
@@ -307,6 +312,74 @@ $controls.ImportComputers.Add_Click({
     }
 })
 
+$controls.ImportGroupName.Add_TextChanged({
+    $controls.GroupComputers.ItemsSource = $null
+    $controls.GroupComputersSummary.Text = 'Enter a SQL group name above to list its saved computer memberships.'
+})
+$controls.ShowGroupComputers.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $controls.GroupComputers.ItemsSource = $null
+    $controls.GroupComputersSummary.Text = 'No results loaded.'
+    try {
+        $groupName = $controls.ImportGroupName.Text.Trim()
+        if ([string]::IsNullOrWhiteSpace($groupName)) { throw 'Enter a SQL notification group name.' }
+        $controls.Status.Text = "Reading computers in SQL group '$groupName'. Please wait..."
+        Start-ToastGuiWorker -Operation 'GroupComputers' -ModulePath $adComputersModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text; GroupName = $groupName }
+    }
+    catch {
+        $controls.Status.Text = "Could not start group computer lookup: $($_.Exception.Message)"
+    }
+})
+
+$controls.RefreshTemplates.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $controls.Templates.ItemsSource = $null
+    try {
+        $controls.Status.Text = 'Reading message templates from SQL. Please wait...'
+        Start-ToastGuiWorker -Operation 'ReadTemplates' -ModulePath $templateModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text }
+    }
+    catch {
+        $controls.Status.Text = "Could not start template read: $($_.Exception.Message)"
+    }
+})
+$controls.SaveTemplate.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    try {
+        $parameters = ConvertFrom-ToastTemplateForm -Name $controls.TemplateName.Text `
+            -Title $controls.TemplateTitle.Text -Subtitle $controls.TemplateSubtitle.Text `
+            -Body $controls.TemplateBody.Text -AcknowledgeButtonText $controls.TemplateButtonText.Text
+        $parameters.ConfigPath = $controls.ConfigPath.Text
+        $controls.Status.Text = 'Saving new message template to SQL. Please wait...'
+        Start-ToastGuiWorker -Operation 'SaveTemplate' -ModulePath $templateModulePath -Parameters $parameters
+    }
+    catch {
+        $controls.Status.Text = "Could not save template: $($_.Exception.Message)"
+    }
+})
+$controls.UseTemplate.Add_Click({
+    $selected = $controls.Templates.SelectedItem
+    if ($null -eq $selected) {
+        $controls.Status.Text = 'Select a template to use.'
+        return
+    }
+    try {
+        # Older database templates can exceed the current GUI limits; never truncate them.
+        $parameters = ConvertFrom-ToastTemplateForm -Name 'Selected template' -Title $selected.Title `
+            -Subtitle $selected.Subtitle -Body $selected.Body -AcknowledgeButtonText $selected.AcknowledgeButtonText
+        $controls.MessageTitle.Text = $parameters.Title
+        $controls.Subtitle.Text = $parameters.Subtitle
+        $controls.Body.Text = $parameters.Body
+        $controls.AcknowledgeButtonText.Text = $parameters.AcknowledgeButtonText
+        $controls.Tabs.SelectedIndex = 0
+        $controls.Status.Text = "Loaded template $($selected.TemplateId). Review the SQL group and UTC expiry before queueing."
+    }
+    catch {
+        $controls.Status.Text = "Cannot use this template in the composer: $($_.Exception.Message)"
+    }
+})
+
 $controls.Queue.Add_Click({
     if ($null -ne $state.Worker) { return }
     try {
@@ -317,14 +390,9 @@ $controls.Queue.Add_Click({
             Subtitle = $controls.Subtitle.Text
             Body = $controls.Body.Text
             AcknowledgeButtonText = $controls.AcknowledgeButtonText.Text
-            ExpiryMode = [string]$controls.ExpiryMode.SelectedItem.Tag
-            ActiveDuration = $controls.ActiveDuration.Text
-            DurationUnit = [string]$controls.DurationUnit.SelectedItem.Content
-            ExpiresUtc = $controls.ExpiresUtc.Text
-            RepeatEnabled = [bool]$controls.RepeatEnabled.IsChecked
-            RepeatInterval = $controls.RepeatInterval.Text
-            RepeatUnit = [string]$controls.RepeatUnit.SelectedItem.Content
-            RepeatCount = $controls.RepeatCount.Text
+            ExpiryMode = 'Timestamp'
+            ExpiresUtc = (ConvertFrom-ToastExpirySelection -Date $controls.ExpiryDate.SelectedDate `
+                -Hour $controls.ExpiryHour.SelectedItem -Minute $controls.ExpiryMinute.SelectedItem).ToString('o')
             CheckSqlPort = [bool]$controls.CheckSqlPort.IsChecked
         }
         $sendParameters = ConvertFrom-ToastMessageForm @formParameters
@@ -334,7 +402,7 @@ $controls.Queue.Add_Click({
         return
     }
 
-    $confirmation = "Queue '$($sendParameters.Title)' for SQL group '$($sendParameters.GroupName)'?`n`nConfiguration: $($sendParameters.ConfigPath)`n`nThis does not confirm delivery or acknowledgement."
+    $confirmation = "Queue '$($sendParameters.Title)' for SQL group '$($sendParameters.GroupName)'?`n`nExpires UTC: $($sendParameters.ExpiresUtc.ToString('u'))`n`nConfiguration: $($sendParameters.ConfigPath)`n`nThis does not confirm delivery or acknowledgement."
     if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm queue operation',
             [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question,
             [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) {
@@ -386,6 +454,25 @@ $timer.Add_Tick({
                 throw 'SQL did not return a computer import result.'
             }
             $controls.Status.Text = "Imported $($results[0].ComputerCount) computer(s) into '$($results[0].GroupName)'."
+            $controls.GroupComputers.ItemsSource = $null
+            $controls.GroupComputersSummary.Text = 'Memberships changed. Select Show computers in SQL group to refresh.'
+        }
+        elseif ($state.Operation -eq 'GroupComputers') {
+            $controls.GroupComputers.ItemsSource = $results
+            $controls.GroupComputersSummary.Text = "$($results.Count) computer(s) in SQL group '$($controls.ImportGroupName.Text.Trim())', including inactive computers."
+            $controls.Status.Text = $controls.GroupComputersSummary.Text
+        }
+        elseif ($state.Operation -eq 'ReadTemplates') {
+            $controls.Templates.ItemsSource = $results
+            $controls.Status.Text = "Loaded $($results.Count) message template(s) from SQL."
+        }
+        elseif ($state.Operation -eq 'SaveTemplate') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['TemplateId']) {
+                throw 'SQL did not return a single saved template ID.'
+            }
+            $controls.Templates.ItemsSource = @($results[0]) + @($controls.Templates.ItemsSource | Where-Object { $null -ne $_ })
+            $controls.Templates.SelectedIndex = 0
+            $controls.Status.Text = "Saved new template $($results[0].TemplateId) to SQL. No message was queued."
         }
         if ($state.Worker.Streams.Warning.Count -gt 0) {
             $controls.Status.Text += "`nWarnings: $($state.Worker.Streams.Warning -join '; ')"
@@ -405,6 +492,19 @@ $timer.Add_Tick({
         elseif ($state.Operation -eq 'FindGroups') {
             $state.OpenGroups = $false
             $controls.Status.Text = "Could not browse AD groups: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'GroupComputers') {
+            $controls.GroupComputers.ItemsSource = $null
+            $controls.GroupComputersSummary.Text = 'Lookup failed. No results loaded.'
+            $controls.Status.Text = "Could not read group computers: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'ReadTemplates') {
+            $controls.Templates.ItemsSource = $null
+            $controls.Status.Text = "Could not read message templates: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'SaveTemplate') {
+            $controls.Templates.ItemsSource = $null
+            $controls.Status.Text = "Template save failed or its outcome is unknown: $($_.Exception.Message)`nRefresh templates before retrying to avoid duplicates."
         }
         else {
             $controls.Status.Text = "Computer import failed or its outcome is unknown: $($_.Exception.Message)`nCheck SQL before retrying."

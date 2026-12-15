@@ -43,21 +43,10 @@ function ConvertFrom-ToastMessageForm {
     }
 
     $group = $GroupName.Trim()
-    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 128) {
-        throw 'Group name must contain 1-128 characters.'
+    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 10) {
+        throw 'Group name must contain 1-10 characters.'
     }
-    foreach ($field in @(
-        @{ Name = 'Title'; Value = $Title; Limit = 200; Required = $true }
-        @{ Name = 'Subtitle'; Value = $Subtitle; Limit = 200; Required = $false }
-        @{ Name = 'Body'; Value = $Body; Limit = 4000; Required = $true }
-    )) {
-        if ($field.Required -and [string]::IsNullOrWhiteSpace($field.Value)) {
-            throw "$($field.Name) is required."
-        }
-        if ($field.Value.Length -gt $field.Limit) {
-            throw "$($field.Name) must be $($field.Limit) characters or fewer."
-        }
-    }
+    Assert-ToastFormContent -Title $Title -Subtitle $Subtitle -Body $Body
 
     $parameters = @{
         ConfigPath = $resolvedConfig.FullName
@@ -88,4 +77,64 @@ function ConvertFrom-ToastMessageForm {
     return $parameters
 }
 
-Export-ModuleMember -Function ConvertFrom-ToastMessageForm
+function Assert-ToastFormContent {
+    param([string]$Title, [string]$Subtitle, [string]$Body)
+
+    foreach ($field in @(
+        @{ Name = 'Title'; Value = $Title; Limit = 50; Required = $true }
+        @{ Name = 'Subtitle'; Value = $Subtitle; Limit = 50; Required = $false }
+        @{ Name = 'Body'; Value = $Body; Limit = 400; Required = $true }
+    )) {
+        if ($field.Required -and [string]::IsNullOrWhiteSpace($field.Value)) {
+            throw "$($field.Name) is required."
+        }
+        if ($field.Value.Length -gt $field.Limit) {
+            throw "$($field.Name) must be $($field.Limit) characters or fewer."
+        }
+    }
+}
+
+function ConvertFrom-ToastTemplateForm {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Body,
+        [string]$Subtitle,
+        [string]$AcknowledgeButtonText
+    )
+
+    $name = $Name.Trim()
+    if ([string]::IsNullOrWhiteSpace($name) -or $name.Length -gt 200) {
+        throw 'Template name must contain 1-200 characters.'
+    }
+    Assert-ToastFormContent -Title $Title -Subtitle $Subtitle -Body $Body
+    return @{
+        Name = $name
+        Title = $Title
+        Subtitle = $Subtitle
+        Body = $Body
+        AcknowledgeButtonText = Resolve-ToastAcknowledgeButtonText -AcknowledgeButtonText $AcknowledgeButtonText
+    }
+}
+
+function ConvertFrom-ToastExpirySelection {
+    [CmdletBinding()]
+    param(
+        [AllowNull()][Nullable[datetime]]$Date,
+        [string]$Hour,
+        [string]$Minute
+    )
+
+    if ($null -eq $Date) { throw 'Select an expiry date (UTC).' }
+    $hours = 0
+    $minutes = 0
+    if (-not [int]::TryParse($Hour, [ref]$hours) -or $hours -lt 0 -or $hours -gt 23 -or
+        -not [int]::TryParse($Minute, [ref]$minutes) -or $minutes -lt 0 -or $minutes -gt 59) {
+        throw 'Select an expiry time from 00:00 to 23:59 (UTC).'
+    }
+    $timestamp = [datetime]::SpecifyKind($Date.Date, [DateTimeKind]::Utc).AddHours($hours).AddMinutes($minutes)
+    return (Resolve-ToastExpirySettings -ExpiresUtc $timestamp).ExpiresUtc
+}
+
+Export-ModuleMember -Function ConvertFrom-ToastMessageForm, ConvertFrom-ToastTemplateForm, ConvertFrom-ToastExpirySelection

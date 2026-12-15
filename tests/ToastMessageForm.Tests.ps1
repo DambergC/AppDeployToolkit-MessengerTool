@@ -62,12 +62,12 @@ Describe 'Message composer form' {
 
     It 'rejects invalid <Field> input before queueing' -ForEach @(
         @{ Field = 'GroupName'; Value = ' ' }
-        @{ Field = 'GroupName'; Value = ('g' * 129) }
+        @{ Field = 'GroupName'; Value = ('g' * 11) }
         @{ Field = 'Title'; Value = ' ' }
-        @{ Field = 'Title'; Value = ('t' * 201) }
-        @{ Field = 'Subtitle'; Value = ('s' * 201) }
+        @{ Field = 'Title'; Value = ('t' * 51) }
+        @{ Field = 'Subtitle'; Value = ('s' * 51) }
         @{ Field = 'Body'; Value = "`n " }
-        @{ Field = 'Body'; Value = ('b' * 4001) }
+        @{ Field = 'Body'; Value = ('b' * 401) }
         @{ Field = 'ActiveDuration'; Value = '1.5' }
         @{ Field = 'ActiveDuration'; Value = '0' }
         @{ Field = 'DurationUnit'; Value = 'Weeks' }
@@ -77,16 +77,16 @@ Describe 'Message composer form' {
         { ConvertFrom-ToastMessageForm @form } | Should -Throw
     }
 
-    It 'accepts the SQL text length boundaries without truncating' {
-        $form.GroupName = 'g' * 128
-        $form.Title = 't' * 200
-        $form.Subtitle = 's' * 200
-        $form.Body = 'b' * 4000
+    It 'accepts the GUI text length boundaries without truncating' {
+        $form.GroupName = 'g' * 10
+        $form.Title = 't' * 50
+        $form.Subtitle = 's' * 50
+        $form.Body = 'b' * 400
         $parameters = ConvertFrom-ToastMessageForm @form
-        $parameters.GroupName.Length | Should -Be 128
-        $parameters.Title.Length | Should -Be 200
-        $parameters.Subtitle.Length | Should -Be 200
-        $parameters.Body.Length | Should -Be 4000
+        $parameters.GroupName.Length | Should -Be 10
+        $parameters.Title.Length | Should -Be 50
+        $parameters.Subtitle.Length | Should -Be 50
+        $parameters.Body.Length | Should -Be 400
     }
 
     It 'rejects missing configuration files and directories' {
@@ -120,6 +120,24 @@ Describe 'Message composer form' {
         @{ Interval = '35791395'; Count = '2' }
     ) {
         { ConvertFrom-ToastMessageForm @form -RepeatEnabled -RepeatInterval $Interval -RepeatCount $Count } | Should -Throw
+    }
+}
+
+Describe 'GUI expiry selection' {
+    It 'combines the selected calendar date and time as UTC regardless of the date kind' {
+        $date = [datetime]::SpecifyKind([datetime]::UtcNow.AddDays(1).Date, [DateTimeKind]::Local)
+        $expiry = ConvertFrom-ToastExpirySelection -Date $date -Hour '17' -Minute '45'
+        $expiry.Kind | Should -Be ([DateTimeKind]::Utc)
+        $expiry.ToString('yyyy-MM-dd HH:mm') | Should -Be ($date.ToString('yyyy-MM-dd') + ' 17:45')
+    }
+
+    It 'rejects missing dates, past dates and invalid time selections' {
+        { ConvertFrom-ToastExpirySelection -Date $null -Hour '12' -Minute '00' } | Should -Throw '*date*'
+        { ConvertFrom-ToastExpirySelection -Date ([datetime]'2000-01-01') -Hour '12' -Minute '00' } | Should -Throw '*future*'
+        $tomorrow = [datetime]::UtcNow.AddDays(1)
+        { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '24' -Minute '00' } | Should -Throw '*time*'
+        { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '12' -Minute '60' } | Should -Throw '*time*'
+        { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '' -Minute '00' } | Should -Throw '*time*'
     }
 }
 
@@ -161,14 +179,17 @@ Describe 'WPF composer layout' {
                             throw 'Saved configuration and dark theme were not applied.'
                         }
                         $tabs = $composer.FindName('Tabs')
-                        if ($tabs.Items.Count -ne 4) { throw 'Expected four administration tabs.' }
+                        if ($tabs.Items.Count -ne 5) { throw 'Expected five administration tabs.' }
                         $tabs.SelectedIndex = 1
                         if ($null -eq $composer.FindName('RefreshMessages') -or $null -eq $composer.FindName('Messages') -or
                             $null -eq $composer.FindName('DeleteMessage')) {
                             throw 'Message browser controls were not found.'
                         }
                         $tabs.SelectedIndex = 2
-                        if ($composer.FindName('AdGroups') -isnot [Windows.Controls.ComboBox] -or $null -eq $composer.FindName('ImportComputers')) {
+                        if ($composer.FindName('AdGroups') -isnot [Windows.Controls.ComboBox] -or
+                            $null -eq $composer.FindName('ImportComputers') -or
+                            $null -eq $composer.FindName('ShowGroupComputers') -or
+                            $null -eq $composer.FindName('GroupComputers')) {
                             throw 'AD computer import controls were not found.'
                         }
                         $composer.FindName('AdGroups').ItemsSource = @([pscustomobject]@{ DistinguishedName = 'CN=Pilot,OU=Groups,DC=test' })
@@ -177,13 +198,46 @@ Describe 'WPF composer layout' {
                             throw 'Changing the AD groups OU did not clear the previous results.'
                         }
                         $tabs.SelectedIndex = 3
+                        if ($null -eq $composer.FindName('SaveTemplate') -or $null -eq $composer.FindName('Templates')) {
+                            throw 'Template controls were not found.'
+                        }
+                        $composer.FindName('Templates').ItemsSource = @([pscustomobject]@{
+                            TemplateId = 42; Name = 'Test'; Title = 'Template title'; Subtitle = 'Subtitle'
+                            Body = "Saved body`nSecond line"; AcknowledgeButtonText = 'OK'
+                        })
+                        $composer.FindName('Templates').SelectedIndex = 0
+                        $composer.FindName('UseTemplate').RaiseEvent(
+                            [Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                        if ($tabs.SelectedIndex -ne 0 -or $composer.FindName('MessageTitle').Text -ne 'Template title' -or
+                            $composer.FindName('Body').Text -ne "Saved body`nSecond line") {
+                            throw 'Selected template was not loaded into the composer.'
+                        }
+                        $tabs.SelectedIndex = 4
                         if ($null -eq $composer.FindName('SaveSettings') -or $null -eq $composer.FindName('SqlServer')) {
                             throw 'Configuration controls were not found.'
                         }
                         $tabs.SelectedIndex = 0
-                        $composer.FindName('ExpiryMode').SelectedIndex = 1
-                        if ($composer.FindName('TimestampPanel').Visibility -ne 'Visible') {
-                            throw 'Timestamp mode did not reveal the timestamp input.'
+                        if ($null -ne $composer.FindName('RepeatEnabled') -or $null -ne $composer.FindName('RepeatPanel')) {
+                            throw 'Repeat controls must not be present.'
+                        }
+                        if ($composer.FindName('ExpiryDate') -isnot [Windows.Controls.DatePicker] -or
+                            $composer.FindName('ExpiryHour').Items.Count -ne 24 -or
+                            $composer.FindName('ExpiryMinute').Items.Count -ne 60) {
+                            throw 'UTC date/time selectors were not initialized.'
+                        }
+                        $composer.Width = $composer.MinWidth
+                        $composer.Height = $composer.MinHeight
+                        $composer.UpdateLayout()
+                        $form = $composer.FindName('Form')
+                        if ($form -isnot [Windows.Controls.Grid] -or $form.ColumnDefinitions.Count -ne 3) {
+                            throw 'Expected two form columns separated by a gutter.'
+                        }
+                        foreach ($name in @('GroupName','MessageTitle','Subtitle','Body','AcknowledgeButtonText','ExpiryDate','ExpiryHour','ExpiryMinute','CheckSqlPort')) {
+                            $field = $composer.FindName($name)
+                            $origin = $field.TranslatePoint([Windows.Point]::new(0,0), $form)
+                            if ($origin.Y -lt 0 -or $origin.Y + $field.ActualHeight -gt $form.ActualHeight + 1) {
+                                throw "Field $name is clipped at the minimum window size."
+                            }
                         }
                         $composer.FindName('ConfigPath').Text = Join-Path ([IO.Path]::GetDirectoryName($GuiPath)) 'missing-toast-config.psd1'
                         $composer.FindName('Queue').RaiseEvent(

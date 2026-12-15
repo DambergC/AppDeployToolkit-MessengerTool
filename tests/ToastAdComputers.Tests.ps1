@@ -135,5 +135,39 @@ Describe 'AD computer import' {
             Mock Invoke-ToastSql { throw 'SQL unavailable' }
             { Import-ToastADComputers -ConfigPath admin.xml -GroupName IT -SearchBase 'CN=Pilot,DC=test' } | Should -Throw '*SQL unavailable*'
         }
+
+        It 'lists all saved computers for exactly one SQL group without accessing AD' {
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('ComputerName', [string])
+                [void]$table.Columns.Add('IsActive', [bool])
+                foreach ($index in 1..250) {
+                    [void]$table.Rows.Add("PC$index", ($index -ne 1))
+                }
+                Write-Output -NoEnumerate $table
+            }
+            $rows = @(Get-ToastGroupComputer -ConfigPath admin.xml -GroupName " Pilot'_% ")
+            $rows.Count | Should -Be 250
+            $rows[0].IsActive | Should -BeFalse
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $Parameters.GroupName -eq "Pilot'_%" -and $CommandText -match 'g.GroupName = @GroupName' -and
+                $CommandText -notmatch 'TOP|LIKE|IsActive\s*=' -and $CommandText -match 'ORDER BY c.ComputerName'
+            }
+            Should -Invoke Import-Module -Times 0
+            Should -Invoke Get-ADGroup -Times 0
+            Should -Invoke Get-ADComputer -Times 0
+        }
+
+        It 'reports no rows for an empty group and propagates lookup errors' {
+            Mock Invoke-ToastSql { Write-Output -NoEnumerate ([System.Data.DataTable]::new()) }
+            @(Get-ToastGroupComputer -ConfigPath admin.xml -GroupName IT).Count | Should -Be 0
+            Mock Invoke-ToastSql { throw 'SQL unavailable' }
+            { Get-ToastGroupComputer -ConfigPath admin.xml -GroupName IT } | Should -Throw '*SQL unavailable*'
+        }
+
+        It 'rejects a blank lookup group before SQL' {
+            { Get-ToastGroupComputer -ConfigPath admin.xml -GroupName ' ' } | Should -Throw '*group name*'
+            Should -Invoke Invoke-ToastSql -Times 0
+        }
     }
 }

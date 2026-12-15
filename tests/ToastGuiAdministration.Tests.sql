@@ -59,6 +59,29 @@ BEGIN TRY
         OR NOT EXISTS (SELECT 1 FROM dbo.ToastUserGroup WHERE GroupId = @GroupId AND UserSid = @Sid)
         THROW 51008, 'Computer import did not preserve additive memberships.', 1;
 
+    UPDATE dbo.ToastClient SET IsActive = 0 WHERE ClientId = @ClientId;
+    DECLARE @GroupComputers TABLE (ComputerName nvarchar(256), IsActive bit);
+    EXECUTE AS USER = 'ToastGuiSqlTest';
+    INSERT @GroupComputers
+    SELECT c.ComputerName, c.IsActive
+    FROM dbo.ToastClient AS c
+    INNER JOIN dbo.ToastClientGroup AS cg ON cg.ClientId = c.ClientId
+    INNER JOIN dbo.ToastGroup AS g ON g.GroupId = cg.GroupId
+    WHERE g.GroupName = @GroupName;
+    DECLARE @TemplateResult TABLE (TemplateId int);
+    INSERT dbo.ToastMessageTemplate (Name, Title, Subtitle, Body, AcknowledgeButtonText)
+    OUTPUT inserted.TemplateId INTO @TemplateResult
+    VALUES (N'GUI template', N'Template title', N'Subtitle', N'Saved content', N'OK');
+    IF NOT EXISTS (SELECT 1 FROM dbo.ToastMessageTemplate
+                   WHERE TemplateId = (SELECT TemplateId FROM @TemplateResult)
+                     AND Title = N'Template title' AND Body = N'Saved content')
+        THROW 51010, 'The administrator cannot save and read a message template.', 1;
+    REVERT;
+    IF (SELECT COUNT(*) FROM @GroupComputers) <> 2
+        OR NOT EXISTS (SELECT 1 FROM @GroupComputers WHERE ComputerName = @GroupName AND IsActive = 0)
+        OR NOT EXISTS (SELECT 1 FROM @GroupComputers WHERE ComputerName = @ComputerName AND IsActive = 1)
+        THROW 51011, 'Group lookup did not include all active and inactive computers.', 1;
+
     INSERT dbo.ToastMessage (GroupId, Title, Body, ExpiresUtc)
     VALUES (@GroupId, N'Delete test', N'Test', DATEADD(HOUR, 1, SYSUTCDATETIME()));
     DECLARE @MessageId bigint = SCOPE_IDENTITY();
