@@ -43,8 +43,8 @@ function ConvertFrom-ToastMessageForm {
     }
 
     $group = $GroupName.Trim()
-    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 10) {
-        throw 'Group name must contain 1-10 characters.'
+    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 20) {
+        throw 'Group name must contain 1-20 characters.'
     }
     Assert-ToastFormContent -Title $Title -Subtitle $Subtitle -Body $Body
 
