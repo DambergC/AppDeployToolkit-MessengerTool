@@ -176,6 +176,52 @@
                 </DataGrid>
             </DockPanel>
         </TabItem>
+        <TabItem Header="Statistics">
+            <Grid Margin="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="2*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="3*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button x:Name="RefreshStatistics" Content="_Refresh statistics"/>
+                    <TextBlock x:Name="StatisticsSummary" Text="Refresh to load groups and message estimates."
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="Groups and computer membership (active and inactive)"
+                           FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <DataGrid Grid.Row="2" x:Name="StatisticsGroups" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserAddRows="False" EnableRowVirtualization="True"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="*"/>
+                        <DataGridCheckBoxColumn Header="Group active" Binding="{Binding IsActive}"/>
+                        <DataGridTextColumn Header="Computers" Binding="{Binding ComputerCount}"/>
+                        <DataGridTextColumn Header="Active" Binding="{Binding ActiveComputerCount}"/>
+                        <DataGridTextColumn Header="Inactive" Binding="{Binding InactiveComputerCount}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel Grid.Row="3" Margin="0,10,0,6">
+                    <TextBlock Text="Message content estimate (latest 200 messages)" FontWeight="SemiBold"/>
+                    <TextBlock Text="Estimated bytes per poll = UTF-16 message text fields x eligible active computers. Excludes SQL/TLS protocol overhead and repeated polling."
+                               TextWrapping="Wrap" Foreground="#475569"/>
+                </StackPanel>
+                <DataGrid Grid.Row="4" x:Name="StatisticsMessages" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserAddRows="False" EnableRowVirtualization="True"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ID" Binding="{Binding MessageId}"/>
+                        <DataGridTextColumn Header="Group" Binding="{Binding GroupName}"/>
+                        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*"/>
+                        <DataGridTextColumn Header="Eligible computers" Binding="{Binding EligibleComputerCount}"/>
+                        <DataGridTextColumn Header="Text bytes / computer" Binding="{Binding TextBytesPerComputer}"/>
+                        <DataGridTextColumn Header="Estimated bytes / poll" Binding="{Binding EstimatedBytesPerPoll}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </TabItem>
         <TabItem Header="Import AD computers">
             <Grid Margin="12">
                 <Grid.ColumnDefinitions>
