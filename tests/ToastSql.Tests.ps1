@@ -1021,7 +1021,8 @@ Describe 'ToastSql module' {
         It 'sends the current Windows identity and queue parameters and converts absolute expiry to UTC' {
             & "$PSScriptRoot/../src/Server/Send-ToastMessage.ps1" -ConfigPath admin.psd1 -GroupName IT -Title Title -Subtitle Subtitle -Body Body -ExpiresUtc '2099-01-01T02:00:00+02:00' | Should -Match 'Queued message 42'
             Should -Invoke Invoke-ToastSql -Times 1 -ParameterFilter {
-                $Parameters.Count -eq 12 -and $null -eq $Parameters.PublishUtc -and $Parameters.DomainUser -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().Name -and
+                $Parameters.Count -eq 11 -and -not $Parameters.ContainsKey('PublishUtc') -and $CommandText -notmatch '@PublishUtc' -and
+                $Parameters.DomainUser -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().Name -and
                 $CommandText -match 'sp_set_session_context' -and $CommandText -match 'THROW' -and
                 $Parameters.AcknowledgeButtonText -eq 'Stäng' -and
                 $Parameters.ExpiresUtc -eq [datetime]'2099-01-01T00:00:00Z' -and $Parameters.ExpiresUtc.Kind -eq [DateTimeKind]::Utc -and
@@ -1064,7 +1065,8 @@ Describe 'ToastSql module' {
         It 'passes duration calculation to SQL and preserves custom label and repeats' {
             & "$PSScriptRoot/../src/Server/Send-ToastMessage.ps1" -ConfigPath admin.psd1 -GroupName IT -Title Title -Body Body -ActiveDuration 2 -DurationUnit Hours -AcknowledgeButtonText Close -RepeatIntervalMinutes 5 -RepeatCount 3 | Out-Null
             Should -Invoke Invoke-ToastSql -Times 1 -ParameterFilter {
-                $Parameters.Count -eq 12 -and $null -eq $Parameters.PublishUtc -and $Parameters.DomainUser -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().Name -and
+                $Parameters.Count -eq 11 -and -not $Parameters.ContainsKey('PublishUtc') -and
+                $Parameters.DomainUser -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().Name -and
                 $null -eq $Parameters.ExpiresUtc -and $Parameters.ActiveDuration -eq 2 -and $Parameters.DurationUnit -eq 'Hours' -and
                 $Parameters.AcknowledgeButtonText -eq 'Close' -and $Parameters.RepeatIntervalSeconds -eq 300 -and $Parameters.RepeatCount -eq 3
             }
@@ -1074,7 +1076,8 @@ Describe 'ToastSql module' {
             & "$PSScriptRoot/../src/Server/Send-ToastMessage.ps1" -ConfigPath admin.psd1 -GroupName IT -Title Title -Body Body -ActiveDuration 2 -DurationUnit Hours -PublishUtc '2099-01-01T02:00:00+02:00' | Out-Null
             Should -Invoke Invoke-ToastSql -Times 1 -ParameterFilter {
                 $Parameters.PublishUtc -eq [datetime]'2099-01-01T00:00:00Z' -and
-                $Parameters.PublishUtc.Kind -eq [DateTimeKind]::Utc -and $CommandText -match '@PublishUtc = @PublishUtc'
+                $Parameters.PublishUtc.Kind -eq [DateTimeKind]::Utc -and $CommandText -match '@PublishUtc = @PublishUtc' -and
+                $CommandText -match 'Enable-ToastScheduledPublication.sql'
             }
         }
 
