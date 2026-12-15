@@ -3,8 +3,8 @@
   <SqlServer>cm01</SqlServer>
   <SqlDatabase>ToastNotifications</SqlDatabase>
   <SqlPort>1433</SqlPort>
-  <BackgroundColor>#F4F6F8</BackgroundColor>
-  <AccentColor>#145DA0</AccentColor>
+  <BackgroundColor>#2C0A61</BackgroundColor>
+  <AccentColor>#2C0A61</AccentColor>
   <TrustServerCertificate>True</TrustServerCertificate>
   <AdGroupsOu>OU=Security Groups,OU=hogwart,DC=corp,DC=hogwart,DC=org</AdGroupsOu>
 </ToastMessageGui>
