@@ -1148,6 +1148,17 @@ Describe 'ToastSql module' {
     }
 
     Context 'first-install SQL contracts' {
+        It 'installs the same computer import procedure as the GUI upgrade script' {
+            $install = Get-Content "$PSScriptRoot/../sql/Install-ToastDatabase.sql" -Raw
+            $upgrade = Get-Content "$PSScriptRoot/../sql/Enable-ToastGuiAdministration.sql" -Raw
+            $pattern = '(?ms)^(?:CREATE|ALTER) PROCEDURE dbo\.usp_ImportToastComputers(.*?)\r?\nEND;'
+            $installed = [regex]::Match($install, $pattern).Groups[1].Value
+            $upgraded = [regex]::Match($upgrade, $pattern).Groups[1].Value
+            $installed | Should -Not -BeNullOrEmpty
+            $installed | Should -Be $upgraded
+            $install | Should -Match 'GRANT EXECUTE ON OBJECT::dbo\.usp_ImportToastComputers TO ToastMessageAdmin'
+        }
+
         It 'includes optional template metadata in the schema and maintenance queries' {
             $install = Get-Content "$PSScriptRoot/../sql/Install-ToastDatabase.sql" -Raw
             $table = [regex]::Match($install, '(?is)CREATE TABLE dbo\.ToastMessageTemplate\s*\((.*?)\n\);').Groups[1].Value
