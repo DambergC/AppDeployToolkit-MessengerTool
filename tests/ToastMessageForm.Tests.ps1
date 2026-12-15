@@ -227,6 +227,7 @@ Describe 'WPF composer layout' {
                         }
                         $composer.Width = $composer.MinWidth
                         $composer.Height = $composer.MinHeight
+                        $composer.FindName('Status').Text = ("A long validation error message.`n" * 12)
                         $composer.UpdateLayout()
                         $form = $composer.FindName('Form')
                         if ($form -isnot [Windows.Controls.Grid] -or $form.ColumnDefinitions.Count -ne 3) {

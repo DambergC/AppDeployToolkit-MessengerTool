@@ -81,17 +81,27 @@
                 <ColumnDefinition Width="24"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <Label Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required, max 10)" Padding="0"/>
-                <TextBox x:Name="GroupName" MaxLength="10" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
-                <Label Target="{Binding ElementName=MessageTitle}" Content="_Title (required, max 50 characters)" Padding="0"/>
-                <TextBox x:Name="MessageTitle" MaxLength="50"/>
-                <Label Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional, max 50 characters)" Padding="0"/>
-                <TextBox x:Name="Subtitle" MaxLength="50"/>
-                <Label Target="{Binding ElementName=Body}" Content="_Message (required, max 400 characters)" Padding="0"/>
-                <TextBox x:Name="Body" MaxLength="400" Height="130" AcceptsReturn="True"
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Label Grid.Row="0" Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required, max 10)" Padding="0"/>
+                <TextBox Grid.Row="1" x:Name="GroupName" MaxLength="10" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
+                <Label Grid.Row="2" Target="{Binding ElementName=MessageTitle}" Content="_Title (required, max 50 characters)" Padding="0"/>
+                <TextBox Grid.Row="3" x:Name="MessageTitle" MaxLength="50"/>
+                <Label Grid.Row="4" Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional, max 50 characters)" Padding="0"/>
+                <TextBox Grid.Row="5" x:Name="Subtitle" MaxLength="50"/>
+                <Label Grid.Row="6" Target="{Binding ElementName=Body}" Content="_Message (required, max 400 characters)" Padding="0"/>
+                <TextBox Grid.Row="7" x:Name="Body" MaxLength="400" MinHeight="60" AcceptsReturn="True"
                          TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
-            </StackPanel>
+            </Grid>
             <StackPanel Grid.Column="2">
                 <Label Target="{Binding ElementName=AcknowledgeButtonText}" Content="Acknowledgement _button text (optional)" Padding="0"/>
                 <TextBox x:Name="AcknowledgeButtonText" MaxLength="200"/>
