@@ -11,7 +11,7 @@ function Get-ToastQueuedMessage {
     )
     $query = @'
 SELECT TOP (200) m.MessageId, g.GroupName, m.Title, m.Subtitle, m.Body,
-       m.AcknowledgeButtonText, m.CreatedUtc, m.ExpiresUtc, m.RepeatIntervalSeconds,
+       m.AcknowledgeButtonText, m.CreatedUtc, m.PublishUtc, m.ExpiresUtc, m.RepeatIntervalSeconds,
        m.RepeatCount, m.IsCancelled
 FROM dbo.ToastMessage AS m
 INNER JOIN dbo.ToastGroup AS g ON g.GroupId = m.GroupId
@@ -29,12 +29,28 @@ ORDER BY m.MessageId DESC;
             Body = $row.Body
             AcknowledgeButtonText = $row.AcknowledgeButtonText
             CreatedUtc = $row.CreatedUtc
+            PublishUtc = if ($row.PublishUtc -is [DBNull]) { $null } else { $row.PublishUtc }
             ExpiresUtc = $row.ExpiresUtc
             RepeatIntervalSeconds = if ($row.RepeatIntervalSeconds -is [DBNull]) { $null } else { $row.RepeatIntervalSeconds }
             RepeatCount = if ($row.RepeatCount -is [DBNull]) { $null } else { $row.RepeatCount }
             IsCancelled = $row.IsCancelled
         }
     }
+}
+
+function Get-ToastMessageGroup {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$ConfigPath)
+
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) `
+        -CommandText 'SELECT GroupName FROM dbo.ToastGroup WHERE IsActive = 1 ORDER BY GroupName;' `
+        -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    foreach ($row in $result.Rows) { [string]$row.GroupName }
 }
 
 function Get-ToastDeletionIdentity {
@@ -76,4 +92,4 @@ END CATCH;
     [pscustomobject]@{ MessageId = $MessageId }
 }
 
-Export-ModuleMember -Function Get-ToastQueuedMessage, Remove-ToastQueuedMessage
+Export-ModuleMember -Function Get-ToastQueuedMessage, Get-ToastMessageGroup, Remove-ToastQueuedMessage

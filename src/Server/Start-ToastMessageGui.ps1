@@ -50,7 +50,7 @@ if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
         Join-Path $PSScriptRoot '..\..\config\admin.local.psd1'
     }
 }
-$state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $false; OpenGroups = $false; TemplatesLoaded = $false; OpenTemplates = $false }
+$state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $false; OpenGroups = $false; MessageGroupsLoaded = $false; OpenMessageGroups = $false; TemplatesLoaded = $false; OpenTemplates = $false }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
 $statisticsModulePath = Join-Path $PSScriptRoot '..\Module\ToastStatistics.psm1'
@@ -60,6 +60,12 @@ $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [timespan]::FromMilliseconds(150)
 $controls.ExpiryHour.ItemsSource = @(0..23 | ForEach-Object { $_.ToString('00') })
 $controls.ExpiryMinute.ItemsSource = @(0..59 | ForEach-Object { $_.ToString('00') })
+$controls.PublishHour.ItemsSource = @(0..23 | ForEach-Object { $_.ToString('00') })
+$controls.PublishMinute.ItemsSource = @(0..59 | ForEach-Object { $_.ToString('00') })
+$initialPublish = [datetime]::UtcNow.AddHours(1)
+$controls.PublishDate.SelectedDate = $initialPublish.Date
+$controls.PublishHour.SelectedIndex = $initialPublish.Hour
+$controls.PublishMinute.SelectedIndex = $initialPublish.Minute
 $initialExpiry = [datetime]::UtcNow.AddHours(2)
 $controls.ExpiryDate.SelectedDate = $initialExpiry.Date
 $controls.ExpiryHour.SelectedIndex = $initialExpiry.Hour
@@ -88,6 +94,8 @@ $controls.ConfigPath.Add_TextChanged({
     $controls.Messages.ItemsSource = $null
     $controls.Templates.ItemsSource = $null
     $controls.MessageTemplate.ItemsSource = $null
+    $controls.GroupName.ItemsSource = $null
+    $state.MessageGroupsLoaded = $false
     $controls.GroupComputers.ItemsSource = $null
     $controls.GroupComputersSummary.Text = 'Enter a SQL group name above to list its saved computer memberships.'
     $controls.StatisticsGroups.ItemsSource = $null
@@ -148,6 +156,8 @@ $controls.SaveSettings.Add_Click({
             Set-ToastGuiConfigControls -Settings $settings
             $controls.ConfigPath.Text = $dialog.FileName
             $controls.Messages.ItemsSource = $null
+            $controls.GroupName.ItemsSource = $null
+            $state.MessageGroupsLoaded = $false
             $controls.Status.Text = "Saved and activated GUI configuration: $($dialog.FileName)"
         }
     }
@@ -178,6 +188,7 @@ function Start-ToastGuiWorker {
             switch ($Operation) {
                 'Queue' { Send-ToastMessage @Parameters -Confirm:$false }
                 'Read' { Get-ToastQueuedMessage @Parameters }
+                'ReadMessageGroups' { Get-ToastMessageGroup @Parameters }
                 'Delete' { Remove-ToastQueuedMessage @Parameters -Confirm:$false }
                 'Statistics' { Get-ToastStatistics @Parameters }
                 'FindGroups' { Find-ToastADGroup @Parameters }
@@ -298,6 +309,35 @@ $controls.ExpiryMode.Add_SelectionChanged({
         $controls.ExpiryDuration.ToolTip = 'Number of hours after publishing.'
     }
 })
+
+$controls.PublishMode.Add_SelectionChanged({
+    $controls.PublishTimestampPanel.Visibility = if ($controls.PublishMode.SelectedItem.Tag -eq 'Scheduled') { 'Visible' } else { 'Collapsed' }
+})
+
+function Start-ToastGuiMessageGroupRead {
+    param([bool]$OpenDropdown = $false)
+    if ($null -ne $state.Worker) { return }
+    $controls.GroupName.ItemsSource = $null
+    $state.MessageGroupsLoaded = $false
+    $state.OpenMessageGroups = $OpenDropdown
+    try {
+        $controls.Status.Text = 'Reading active SQL groups. Please wait...'
+        Start-ToastGuiWorker -Operation 'ReadMessageGroups' -ModulePath $browserModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text }
+    }
+    catch {
+        $state.OpenMessageGroups = $false
+        $controls.Status.Text = "Could not start SQL group lookup: $($_.Exception.Message)"
+    }
+}
+
+$controls.GroupName.Add_DropDownOpened({
+    if (-not $state.MessageGroupsLoaded) {
+        $controls.GroupName.IsDropDownOpen = $false
+        Start-ToastGuiMessageGroupRead -OpenDropdown $true
+    }
+})
+$controls.RefreshMessageGroups.Add_Click({ Start-ToastGuiMessageGroupRead })
 
 $controls.AdImportMode.Add_SelectionChanged({
     $isGroup = $controls.AdImportMode.SelectedItem.Tag -eq 'Group'
@@ -459,12 +499,16 @@ $controls.Queue.Add_Click({
     try {
         $formParameters = @{
             ConfigPath = $controls.ConfigPath.Text
-            GroupName = $controls.GroupName.Text
+            GroupName = [string]$controls.GroupName.SelectedItem
             Title = $controls.MessageTitle.Text
             Subtitle = $controls.Subtitle.Text
             Body = $controls.Body.Text
             AcknowledgeButtonText = $controls.AcknowledgeButtonText.Text
             CheckSqlPort = [bool]$controls.CheckSqlPort.IsChecked
+        }
+        if ($controls.PublishMode.SelectedItem.Tag -eq 'Scheduled') {
+            $formParameters.PublishUtc = ConvertFrom-ToastPublishSelection -Date $controls.PublishDate.SelectedDate `
+                -Hour $controls.PublishHour.SelectedItem -Minute $controls.PublishMinute.SelectedItem
         }
         $expiryMode = [string]$controls.ExpiryMode.SelectedItem.Tag
         if ($expiryMode -eq 'Timestamp') {
@@ -489,7 +533,10 @@ $controls.Queue.Add_Click({
     } else {
         "Expires $($sendParameters.ActiveDuration) $($sendParameters.DurationUnit.ToLowerInvariant()) after publishing"
     }
-    $confirmation = "Queue '$($sendParameters.Title)' for SQL group '$($sendParameters.GroupName)'?`n`n$expirySummary`n`nConfiguration: $($sendParameters.ConfigPath)`n`nThis does not confirm delivery or acknowledgement."
+    $publishSummary = if ($sendParameters.ContainsKey('PublishUtc')) {
+        "Publish UTC: $($sendParameters.PublishUtc.ToString('u'))"
+    } else { 'Publish immediately' }
+    $confirmation = "Queue '$($sendParameters.Title)' for SQL group '$($sendParameters.GroupName)'?`n`n$publishSummary`n$expirySummary`n`nConfiguration: $($sendParameters.ConfigPath)`n`nThis does not confirm delivery or acknowledgement."
     if ([Windows.MessageBox]::Show($window, $confirmation, 'Confirm queue operation',
             [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question,
             [Windows.MessageBoxResult]::No) -ne [Windows.MessageBoxResult]::Yes) {
@@ -523,6 +570,11 @@ $timer.Add_Tick({
             $controls.Messages.ItemsSource = $results
             $controls.Status.Text = "Loaded $($results.Count) existing message(s), newest first (maximum 200). Times are UTC."
         }
+        elseif ($state.Operation -eq 'ReadMessageGroups') {
+            $controls.GroupName.ItemsSource = $results
+            $state.MessageGroupsLoaded = $true
+            $controls.Status.Text = "Loaded $($results.Count) active SQL group(s)."
+        }
         elseif ($state.Operation -eq 'Delete') {
             if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['MessageId']) {
                 throw 'SQL did not return a deleted message ID.'
@@ -542,6 +594,8 @@ $timer.Add_Tick({
             }
             $controls.Status.Text = "Imported $($results[0].ComputerCount) computer(s) into '$($results[0].GroupName)'."
             $controls.GroupComputers.ItemsSource = $null
+            $controls.GroupName.ItemsSource = $null
+            $state.MessageGroupsLoaded = $false
             $controls.GroupComputersSummary.Text = 'Memberships changed. Select Show computers in SQL group to refresh.'
         }
         elseif ($state.Operation -eq 'GroupComputers') {
@@ -584,6 +638,11 @@ $timer.Add_Tick({
         }
         elseif ($state.Operation -eq 'Read') {
             $controls.Status.Text = "Could not read existing messages: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'ReadMessageGroups') {
+            $state.OpenMessageGroups = $false
+            $state.MessageGroupsLoaded = $false
+            $controls.Status.Text = "Could not read SQL groups: $($_.Exception.Message)"
         }
         elseif ($state.Operation -eq 'Delete') {
             $controls.Messages.ItemsSource = $null
@@ -633,6 +692,10 @@ $timer.Add_Tick({
         if ($state.OpenTemplates) {
             $state.OpenTemplates = $false
             $controls.MessageTemplate.IsDropDownOpen = $true
+        }
+        if ($state.OpenMessageGroups) {
+            $state.OpenMessageGroups = $false
+            $controls.GroupName.IsDropDownOpen = $true
         }
     }
 })

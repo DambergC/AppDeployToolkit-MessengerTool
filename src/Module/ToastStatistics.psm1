@@ -40,6 +40,7 @@ ORDER BY g.GroupName;
 SELECT TOP (200) m.MessageId, g.GroupName, m.Title, m.Subtitle, m.Body,
        m.AcknowledgeButtonText, m.ExpiresUtc, m.IsCancelled, g.IsActive AS IsGroupActive,
        CASE WHEN g.IsActive = 1 AND m.IsCancelled = 0 AND m.ExpiresUtc > SYSUTCDATETIME()
+                      AND (m.PublishUtc IS NULL OR m.PublishUtc <= SYSUTCDATETIME())
             THEN ISNULL(recipients.ActiveComputerCount, 0)
             ELSE 0
        END AS EligibleComputerCount

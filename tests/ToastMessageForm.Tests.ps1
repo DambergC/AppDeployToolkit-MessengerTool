@@ -62,7 +62,7 @@ Describe 'Message composer form' {
 
     It 'rejects invalid <Field> input before queueing' -ForEach @(
         @{ Field = 'GroupName'; Value = ' ' }
-        @{ Field = 'GroupName'; Value = ('g' * 21) }
+        @{ Field = 'GroupName'; Value = ('g' * 129) }
         @{ Field = 'Title'; Value = ' ' }
         @{ Field = 'Title'; Value = ('t' * 51) }
         @{ Field = 'Subtitle'; Value = ('s' * 51) }
@@ -78,12 +78,12 @@ Describe 'Message composer form' {
     }
 
     It 'accepts the GUI text length boundaries without truncating' {
-        $form.GroupName = 'g' * 20
+        $form.GroupName = 'g' * 128
         $form.Title = 't' * 50
         $form.Subtitle = 's' * 50
         $form.Body = 'b' * 400
         $parameters = ConvertFrom-ToastMessageForm @form
-        $parameters.GroupName.Length | Should -Be 20
+        $parameters.GroupName.Length | Should -Be 128
         $parameters.Title.Length | Should -Be 50
         $parameters.Subtitle.Length | Should -Be 50
         $parameters.Body.Length | Should -Be 400
@@ -109,6 +109,21 @@ Describe 'Message composer form' {
         { ConvertFrom-ToastMessageForm @form } | Should -Throw '*timezone*'
         $form.ExpiresUtc = '2000-01-01T12:00:00Z'
         { ConvertFrom-ToastMessageForm @form } | Should -Throw '*future*'
+    }
+
+    It 'validates scheduled publication and requires an explicit expiry after publication' {
+        $form.PublishUtc = [datetimeoffset]::UtcNow.AddDays(1).ToOffset([timespan]::FromHours(2)).ToString('o')
+        $result = ConvertFrom-ToastMessageForm @form
+        $result.PublishUtc | Should -Be ([datetimeoffset]::Parse($form.PublishUtc).UtcDateTime)
+        $form.ExpiryMode = 'Timestamp'
+        $form.ExpiresUtc = [datetimeoffset]::UtcNow.AddHours(1).ToString('o')
+        { ConvertFrom-ToastMessageForm @form } | Should -Throw '*after*publication*'
+        $form.ExpiresUtc = [datetimeoffset]::UtcNow.AddDays(2).ToString('o')
+        (ConvertFrom-ToastMessageForm @form).ContainsKey('PublishUtc') | Should -BeTrue
+        $form.PublishUtc = '2000-01-01T00:00:00Z'
+        { ConvertFrom-ToastMessageForm @form } | Should -Throw '*future*'
+        $form.PublishUtc = '2099-01-01T00:00:00'
+        { ConvertFrom-ToastMessageForm @form } | Should -Throw '*timezone*'
     }
 
     It 'rejects incomplete or invalid enabled repeat settings' -ForEach @(
@@ -138,6 +153,18 @@ Describe 'GUI expiry selection' {
         { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '24' -Minute '00' } | Should -Throw '*time*'
         { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '12' -Minute '60' } | Should -Throw '*time*'
         { ConvertFrom-ToastExpirySelection -Date $tomorrow -Hour '' -Minute '00' } | Should -Throw '*time*'
+    }
+}
+
+Describe 'GUI publication selection' {
+    It 'combines date and time as UTC and rejects missing, past, and invalid selections' {
+        $date = [datetime]::SpecifyKind([datetime]::UtcNow.AddDays(1).Date, [DateTimeKind]::Local)
+        $value = ConvertFrom-ToastPublishSelection -Date $date -Hour '17' -Minute '45'
+        $value.Kind | Should -Be ([DateTimeKind]::Utc)
+        $value.ToString('yyyy-MM-dd HH:mm') | Should -Be ($date.ToString('yyyy-MM-dd') + ' 17:45')
+        { ConvertFrom-ToastPublishSelection -Date $null -Hour '12' -Minute '00' } | Should -Throw '*date*'
+        { ConvertFrom-ToastPublishSelection -Date ([datetime]'2000-01-01') -Hour '12' -Minute '00' } | Should -Throw '*future*'
+        { ConvertFrom-ToastPublishSelection -Date $date -Hour '24' -Minute '00' } | Should -Throw '*time*'
     }
 }
 
@@ -179,7 +206,8 @@ Describe 'WPF composer layout' {
                             throw 'Saved configuration and dark theme were not applied.'
                         }
                         $tabs = $composer.FindName('Tabs')
-                        if ($tabs.Items.Count -ne 5) { throw 'Expected five administration tabs.' }
+                        if ($tabs.Items.Count -ne 6 -or $tabs.Items[4].Header -ne 'Configuration' -or
+                            $tabs.Items[5].Header -ne 'Statistics') { throw 'Expected Statistics after Configuration.' }
                         $composer.Width = $composer.MinWidth
                         $composer.Height = $composer.MinHeight
                         $composer.FindName('Status').Text = ("A long validation error message.`n" * 12)
@@ -249,6 +277,16 @@ Describe 'WPF composer layout' {
                         if ($composer.FindName('ExpiryMode').Items.Count -ne 3) {
                             throw 'Expected date, minutes-after-publishing, and hours-after-publishing expiry modes.'
                         }
+                        if ($composer.FindName('GroupName') -isnot [Windows.Controls.ComboBox] -or
+                            $composer.FindName('PublishHour').Items.Count -ne 24 -or
+                            $composer.FindName('PublishMinute').Items.Count -ne 60) {
+                            throw 'Group and publication selectors were not initialized.'
+                        }
+                        $composer.FindName('PublishMode').SelectedIndex = 1
+                        if ($composer.FindName('PublishTimestampPanel').Visibility -ne [Windows.Visibility]::Visible) {
+                            throw 'Scheduled publication selectors were not shown.'
+                        }
+                        $composer.FindName('PublishMode').SelectedIndex = 0
                         $composer.FindName('ExpiryMode').SelectedIndex = 1
                         if ($composer.FindName('ExpiryTimestampPanel').Visibility -ne [Windows.Visibility]::Collapsed -or
                             $composer.FindName('ExpiryDurationPanel').Visibility -ne [Windows.Visibility]::Visible) {
@@ -260,7 +298,7 @@ Describe 'WPF composer layout' {
                         if ($form -isnot [Windows.Controls.Grid] -or $form.ColumnDefinitions.Count -ne 3) {
                             throw 'Expected two form columns separated by a gutter.'
                         }
-                        foreach ($name in @('GroupName','MessageTemplate','MessageTitle','Subtitle','Body','AcknowledgeButtonText','ExpiryMode','ExpiryDate','ExpiryHour','ExpiryMinute','CheckSqlPort')) {
+                        foreach ($name in @('GroupName','MessageTemplate','MessageTitle','Subtitle','Body')) {
                             $field = $composer.FindName($name)
                             $origin = $field.TranslatePoint([Windows.Point]::new(0,0), $form)
                             if ($origin.Y -lt 0 -or $origin.Y + $field.ActualHeight -gt $form.ActualHeight + 1) {

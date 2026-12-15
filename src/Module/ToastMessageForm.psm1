@@ -30,6 +30,7 @@ function ConvertFrom-ToastMessageForm {
         [string]$ActiveDuration,
         [string]$DurationUnit,
         [string]$ExpiresUtc,
+        [AllowNull()]$PublishUtc,
         [switch]$RepeatEnabled,
         [string]$RepeatInterval,
         [ValidateSet('Seconds','Minutes')][string]$RepeatUnit = 'Minutes',
@@ -43,8 +44,8 @@ function ConvertFrom-ToastMessageForm {
     }
 
     $group = $GroupName.Trim()
-    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 20) {
-        throw 'Group name must contain 1-20 characters.'
+    if ([string]::IsNullOrWhiteSpace($group) -or $group.Length -gt 128) {
+        throw 'Group name must contain 1-128 characters.'
     }
     Assert-ToastFormContent -Title $Title -Subtitle $Subtitle -Body $Body
 
@@ -66,6 +67,13 @@ function ConvertFrom-ToastMessageForm {
         $expiry = Resolve-ToastExpirySettings -ActiveDuration $duration -DurationUnit $DurationUnit
         $parameters.ActiveDuration = $expiry.ActiveDuration
         $parameters.DurationUnit = $expiry.DurationUnit
+    }
+    if ($null -ne $PublishUtc) {
+        $publish = (Resolve-ToastExpirySettings -ExpiresUtc $PublishUtc).ExpiresUtc
+        if ($parameters.ContainsKey('ExpiresUtc') -and $parameters.ExpiresUtc -le $publish) {
+            throw 'Expiry must be after the scheduled publication time.'
+        }
+        $parameters.PublishUtc = $publish
     }
     if ($RepeatEnabled) {
         $repeatInput = @{ RepeatCount = ConvertFrom-ToastFormInteger -Value $RepeatCount -FieldName 'Repeat count' }
@@ -137,4 +145,20 @@ function ConvertFrom-ToastExpirySelection {
     return (Resolve-ToastExpirySettings -ExpiresUtc $timestamp).ExpiresUtc
 }
 
-Export-ModuleMember -Function ConvertFrom-ToastMessageForm, ConvertFrom-ToastTemplateForm, ConvertFrom-ToastExpirySelection
+function ConvertFrom-ToastPublishSelection {
+    [CmdletBinding()]
+    param([AllowNull()][Nullable[datetime]]$Date, [string]$Hour, [string]$Minute)
+
+    if ($null -eq $Date) { throw 'Select a publication date (UTC).' }
+    $hours = 0
+    $minutes = 0
+    if (-not [int]::TryParse($Hour, [ref]$hours) -or $hours -lt 0 -or $hours -gt 23 -or
+        -not [int]::TryParse($Minute, [ref]$minutes) -or $minutes -lt 0 -or $minutes -gt 59) {
+        throw 'Select a publication time from 00:00 to 23:59 (UTC).'
+    }
+    $timestamp = [datetime]::SpecifyKind($Date.Date, [DateTimeKind]::Utc).AddHours($hours).AddMinutes($minutes)
+    if ($timestamp -le [datetime]::UtcNow) { throw 'Publication time must be in the future.' }
+    return $timestamp
+}
+
+Export-ModuleMember -Function ConvertFrom-ToastMessageForm, ConvertFrom-ToastTemplateForm, ConvertFrom-ToastExpirySelection, ConvertFrom-ToastPublishSelection
