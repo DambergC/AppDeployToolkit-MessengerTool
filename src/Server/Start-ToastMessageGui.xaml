@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Client message composer" Width="1100" Height="780"
-        MinWidth="1000" MinHeight="740" WindowStartupLocation="CenterScreen"
+        Title="Client message composer" Width="1100" Height="920"
+        MinWidth="1000" MinHeight="880" WindowStartupLocation="CenterScreen"
         Background="#F4F6F8" FontFamily="Segoe UI" FontSize="14">
     <Window.Resources>
         <Style TargetType="TextBox">
@@ -89,31 +89,55 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <Label Grid.Row="0" Target="{Binding ElementName=GroupName}" Content="_SQL notification group (required, max 10)" Padding="0"/>
-                <TextBox Grid.Row="1" x:Name="GroupName" MaxLength="10" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
-                <Label Grid.Row="2" Target="{Binding ElementName=MessageTitle}" Content="_Title (required, max 50 characters)" Padding="0"/>
-                <TextBox Grid.Row="3" x:Name="MessageTitle" MaxLength="50"/>
-                <Label Grid.Row="4" Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional, max 50 characters)" Padding="0"/>
-                <TextBox Grid.Row="5" x:Name="Subtitle" MaxLength="50"/>
-                <Label Grid.Row="6" Target="{Binding ElementName=Body}" Content="_Message (required, max 400 characters)" Padding="0"/>
-                <TextBox Grid.Row="7" x:Name="Body" MaxLength="400" MinHeight="60" AcceptsReturn="True"
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Target="{Binding ElementName=GroupName}" Content="_SQL group (required, max 20)" Padding="0"/>
+                        <TextBox x:Name="GroupName" MaxLength="20" ToolTip="Enter an existing SQL group name, not an AD distinguished name."/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Label Target="{Binding ElementName=MessageTemplate}" Content="Saved _template (optional)" Padding="0"/>
+                        <ComboBox x:Name="MessageTemplate" DisplayMemberPath="Name" Margin="0,3,0,10"
+                                  ToolTip="Open to load saved SQL templates, then select one to fill the message fields."/>
+                    </StackPanel>
+                </Grid>
+                <Label Grid.Row="1" Target="{Binding ElementName=MessageTitle}" Content="_Title (required, max 50 characters)" Padding="0"/>
+                <TextBox Grid.Row="2" x:Name="MessageTitle" MaxLength="50"/>
+                <Label Grid.Row="3" Target="{Binding ElementName=Subtitle}" Content="_Subtitle (optional, max 50 characters)" Padding="0"/>
+                <TextBox Grid.Row="4" x:Name="Subtitle" MaxLength="50"/>
+                <Label Grid.Row="5" Target="{Binding ElementName=Body}" Content="_Message (required, max 400 characters)" Padding="0"/>
+                <TextBox Grid.Row="6" x:Name="Body" MaxLength="400" MinHeight="60" AcceptsReturn="True"
                          TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
             </Grid>
             <StackPanel Grid.Column="2">
                 <Label Target="{Binding ElementName=AcknowledgeButtonText}" Content="Acknowledgement _button text (optional)" Padding="0"/>
                 <TextBox x:Name="AcknowledgeButtonText" MaxLength="200"/>
                 <TextBlock Text="Blank button text uses the client default." TextWrapping="Wrap" Foreground="#475569"/>
-                <TextBlock Text="Expiry - explicit timestamp (UTC)" FontWeight="SemiBold" Margin="0,20,0,8"/>
-                <Label Target="{Binding ElementName=ExpiryDate}" Content="Expiry _date (UTC)" Padding="0"/>
-                <DatePicker x:Name="ExpiryDate" Margin="0,3,0,10"/>
-                <TextBlock Text="Expiry time (24-hour UTC)" Margin="0,0,0,3"/>
-                <StackPanel Orientation="Horizontal">
-                    <ComboBox x:Name="ExpiryHour" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry hour UTC"/>
-                    <TextBlock Text=":" Margin="8,7"/>
-                    <ComboBox x:Name="ExpiryMinute" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry minute UTC"/>
+                <TextBlock Text="Expiry" FontWeight="SemiBold" Margin="0,20,0,8"/>
+                <ComboBox x:Name="ExpiryMode" SelectedIndex="0" Margin="0,3,0,10" AutomationProperties.Name="Expiry mode">
+                    <ComboBoxItem Content="Date and time (UTC)" Tag="Timestamp"/>
+                    <ComboBoxItem Content="Minutes after publishing" Tag="Minutes"/>
+                    <ComboBoxItem Content="Hours after publishing" Tag="Hours"/>
+                </ComboBox>
+                <StackPanel x:Name="ExpiryTimestampPanel">
+                    <Label Target="{Binding ElementName=ExpiryDate}" Content="Expiry _date (UTC)" Padding="0"/>
+                    <DatePicker x:Name="ExpiryDate" Margin="0,3,0,10"/>
+                    <TextBlock Text="Expiry time (24-hour UTC)" Margin="0,0,0,3"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="ExpiryHour" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry hour UTC"/>
+                        <TextBlock Text=":" Margin="8,7"/>
+                        <ComboBox x:Name="ExpiryMinute" Margin="0,3,0,10" MinWidth="65" AutomationProperties.Name="Expiry minute UTC"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="ExpiryDurationPanel" Visibility="Collapsed">
+                    <Label Target="{Binding ElementName=ExpiryDuration}" Content="Duration after publishing" Padding="0"/>
+                    <TextBox x:Name="ExpiryDuration" MaxLength="10" Text="2"/>
                 </StackPanel>
                 <CheckBox x:Name="CheckSqlPort" Content="Check SQL TCP port before queueing" IsChecked="True" Margin="0,8,0,0"
                           ToolTip="Disabling this precheck does not bypass SQL authentication or TLS validation."/>
@@ -153,51 +177,63 @@
             </DockPanel>
         </TabItem>
         <TabItem Header="Import AD computers">
-            <DockPanel Margin="12">
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                    <Button x:Name="ImportComputers" HorizontalAlignment="Right" Content="_Import computers" Margin="0,0,0,10"/>
-                    <Button x:Name="ShowGroupComputers" HorizontalAlignment="Left" Content="_Show computers in SQL group" Margin="0,0,0,8"/>
-                    <TextBlock x:Name="GroupComputersSummary" Text="Enter a SQL group name above to list its saved computer memberships." TextWrapping="Wrap"/>
-                    <DataGrid x:Name="GroupComputers" IsReadOnly="True" AutoGenerateColumns="False"
-                              CanUserAddRows="False" Height="150" Margin="0,5,0,0" EnableRowVirtualization="True">
+            <Grid Margin="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="24"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Import AD computers into a SQL notification group. Imports are additive and do not remove existing members."
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name (max 20)" Padding="0"/>
+                    <TextBox x:Name="ImportGroupName" MaxLength="20"/>
+                    <Label Target="{Binding ElementName=AdImportMode}" Content="AD selection _mode" Padding="0"/>
+                    <ComboBox x:Name="AdImportMode" SelectedIndex="0" Margin="0,3,0,10">
+                        <ComboBoxItem Content="AD group" Tag="Group"/>
+                        <ComboBoxItem Content="OU/container or domain search" Tag="Search"/>
+                    </ComboBox>
+                    <StackPanel x:Name="AdGroupPanel">
+                        <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
+                        <DockPanel>
+                            <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
+                            <TextBox x:Name="AdGroupSearch"/>
+                        </DockPanel>
+                        <Label Target="{Binding ElementName=AdGroups}" Content="Select an AD _group (up to 200 matches)" Padding="0"/>
+                        <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
+                                  ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
+                    </StackPanel>
+                    <StackPanel x:Name="AdComputerSearchPanel" Visibility="Collapsed">
+                        <Label Target="{Binding ElementName=AdComputerSearchBase}" Content="OU/container distinguished name (blank searches the default domain)" Padding="0"/>
+                        <TextBox x:Name="AdComputerSearchBase"/>
+                        <Label Target="{Binding ElementName=AdComputerFilter}" Content="Get-ADComputer _filter" Padding="0"/>
+                        <TextBox x:Name="AdComputerFilter" Text="*"/>
+                        <TextBlock Text="Use a PowerShell AD filter expression, such as OperatingSystem -like 'Windows*'."
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ImportComputers" Content="_Import computers" Margin="0,0,8,10"/>
+                        <Button x:Name="ShowGroupComputers" Content="_Show computers in SQL group" Margin="0,0,0,10"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" x:Name="GroupComputersSummary"
+                               Text="Enter a SQL group name above to list its saved computer memberships."
+                               TextWrapping="Wrap" Margin="0,0,0,5"/>
+                    <DataGrid Grid.Row="2" x:Name="GroupComputers" IsReadOnly="True" AutoGenerateColumns="False"
+                              CanUserAddRows="False" EnableRowVirtualization="True">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Computer name" Binding="{Binding ComputerName}" Width="*"/>
                             <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <TextBlock Text="Import AD computers into a SQL notification group. Imports are additive and do not remove existing members."
-                                   TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name" Padding="0"/>
-                        <TextBox x:Name="ImportGroupName" MaxLength="10"/>
-                        <Label Target="{Binding ElementName=AdImportMode}" Content="AD selection _mode" Padding="0"/>
-                        <ComboBox x:Name="AdImportMode" SelectedIndex="0" Margin="0,3,0,10">
-                            <ComboBoxItem Content="AD group" Tag="Group"/>
-                            <ComboBoxItem Content="OU/container or domain search" Tag="Search"/>
-                        </ComboBox>
-                        <StackPanel x:Name="AdGroupPanel">
-                            <Label Target="{Binding ElementName=AdGroupSearch}" Content="AD group _name (leave blank to browse)" Padding="0"/>
-                            <DockPanel>
-                                <Button x:Name="SearchAdGroups" DockPanel.Dock="Right" Content="_Find groups" Margin="8,3,0,10"/>
-                                <TextBox x:Name="AdGroupSearch"/>
-                            </DockPanel>
-                            <Label Target="{Binding ElementName=AdGroups}" Content="Select an AD _group (up to 200 matches)" Padding="0"/>
-                            <ComboBox x:Name="AdGroups" DisplayMemberPath="DistinguishedName" Margin="0,3,0,10"
-                                      ToolTip="Open to load groups. Set the AD groups OU in Configuration to limit the search."/>
-                        </StackPanel>
-                        <StackPanel x:Name="AdComputerSearchPanel" Visibility="Collapsed">
-                            <Label Target="{Binding ElementName=AdComputerSearchBase}" Content="OU/container distinguished name (blank searches the default domain)" Padding="0"/>
-                            <TextBox x:Name="AdComputerSearchBase"/>
-                            <Label Target="{Binding ElementName=AdComputerFilter}" Content="Get-ADComputer _filter" Padding="0"/>
-                            <TextBox x:Name="AdComputerFilter" Text="*"/>
-                            <TextBlock Text="Use a PowerShell AD filter expression, such as OperatingSystem -like 'Windows*'."
-                                       TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
+                </Grid>
+            </Grid>
         </TabItem>
         <TabItem Header="Message Template">
             <DockPanel Margin="12">
@@ -242,43 +278,64 @@
             </DockPanel>
         </TabItem>
         <TabItem x:Name="ConfigurationTab" Header="Configuration">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="12">
+            <Grid Margin="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
                     <TextBlock Text="Active configuration for SQL operations" FontWeight="SemiBold"/>
-                    <Label Target="{Binding ElementName=ConfigPath}" Content="Configuration _file (.xml or .psd1)" Padding="0"/>
-                    <DockPanel>
-                        <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Margin="8,3,0,10"/>
-                        <TextBox x:Name="ConfigPath"/>
-                    </DockPanel>
-                    <TextBlock Text="Browse to load an existing XML configuration, or select an existing administrator .psd1 file. XML uses Windows integrated authentication and validates TLS by default."
-                               TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    <TextBlock Text="XML settings" FontWeight="SemiBold"/>
-                    <Label Target="{Binding ElementName=SqlServer}" Content="SQL _server" Padding="0"/>
-                    <TextBox x:Name="SqlServer"/>
-                    <Label Target="{Binding ElementName=SqlDatabase}" Content="SQL _database" Padding="0"/>
-                    <TextBox x:Name="SqlDatabase"/>
-                    <Label Target="{Binding ElementName=SqlPort}" Content="SQL _port" Padding="0"/>
-                    <TextBox x:Name="SqlPort" Text="1433"/>
-                    <CheckBox x:Name="TrustServerCertificate" Content="Trust the SQL server certificate without validation"
-                              IsChecked="False" Margin="0,3,0,4"
-                              ToolTip="Use only when you intentionally trust this server. Prefer installing the issuing CA certificate in Windows."/>
-                    <TextBlock Text="This bypasses certificate chain and name validation and can expose the connection to interception. Prefer fixing the server certificate or installing its issuing CA."
-                               TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,10"/>
-                    <Label Target="{Binding ElementName=AdGroupsOu}" Content="AD groups OU distinguished name (optional)" Padding="0"/>
-                    <TextBox x:Name="AdGroupsOu" ToolTip="For example: OU=Groups,DC=example,DC=com"/>
-                    <TextBlock Text="Searches this OU and its child containers. Leave blank to search the default domain."
-                               TextWrapping="Wrap" Margin="0,0,0,10"/>
-                    <Label Target="{Binding ElementName=BackgroundColor}" Content="Window background color (#RRGGBB)" Padding="0"/>
-                    <TextBox x:Name="BackgroundColor" Text="#F4F6F8" MaxLength="7"/>
-                    <Label Target="{Binding ElementName=AccentColor}" Content="Queue button accent color (#RRGGBB)" Padding="0"/>
-                    <TextBox x:Name="AccentColor" Text="#145DA0" MaxLength="7"/>
-                    <TextBlock Text="Choose an accent with enough contrast against white text. Colors affect this GUI only, not client dialogs."
-                               TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <Button x:Name="SaveSettings" Content="_Save XML settings..." HorizontalAlignment="Left"/>
-                    <TextBlock Text="Saving creates or replaces the selected XML file and makes it active. It never writes passwords. Keep configuration files in a protected location."
-                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Target="{Binding ElementName=ConfigPath}" Content="Configuration _file" Padding="0" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" x:Name="ConfigPath" Margin="8,3,0,10"/>
+                        <Button Grid.Column="2" x:Name="Browse" Content="_Browse..." Margin="8,3,0,10"/>
+                    </Grid>
+                    <TextBlock Text="Browse for a .xml or .psd1 configuration. XML uses integrated authentication and validates TLS."
+                               TextWrapping="Wrap" Margin="0,0,0,6"/>
                 </StackPanel>
-            </ScrollViewer>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="SQL settings" FontWeight="SemiBold"/>
+                        <Label Target="{Binding ElementName=SqlServer}" Content="SQL _server" Padding="0"/>
+                        <TextBox x:Name="SqlServer"/>
+                        <Label Target="{Binding ElementName=SqlDatabase}" Content="SQL _database" Padding="0"/>
+                        <TextBox x:Name="SqlDatabase"/>
+                        <Label Target="{Binding ElementName=SqlPort}" Content="SQL _port" Padding="0"/>
+                        <TextBox x:Name="SqlPort" Text="1433"/>
+                        <CheckBox x:Name="TrustServerCertificate" Content="Trust the SQL server certificate without validation"
+                                  IsChecked="False" Margin="0,3,0,4"
+                                  ToolTip="Use only when you intentionally trust this server. Prefer installing the issuing CA certificate in Windows."/>
+                        <TextBlock Text="This bypasses certificate chain and name validation and can expose the connection to interception. Prefer fixing the server certificate or installing its issuing CA."
+                                   TextWrapping="Wrap" Foreground="#9A3412" Margin="0,0,0,10"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Directory and appearance" FontWeight="SemiBold"/>
+                        <Label Target="{Binding ElementName=AdGroupsOu}" Content="AD groups OU distinguished name (optional)" Padding="0"/>
+                        <TextBox x:Name="AdGroupsOu" ToolTip="For example: OU=Groups,DC=example,DC=com"/>
+                        <TextBlock Text="Searches this OU and its child containers. Leave blank to search the default domain."
+                                   TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <Label Target="{Binding ElementName=BackgroundColor}" Content="Window background color (#RRGGBB)" Padding="0"/>
+                        <TextBox x:Name="BackgroundColor" Text="#F4F6F8" MaxLength="7"/>
+                        <Label Target="{Binding ElementName=AccentColor}" Content="Queue button accent color (#RRGGBB)" Padding="0"/>
+                        <TextBox x:Name="AccentColor" Text="#145DA0" MaxLength="7"/>
+                        <TextBlock Text="Choose an accent with enough contrast against white text. Colors affect this GUI only, not client dialogs."
+                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <Button x:Name="SaveSettings" Content="_Save XML settings..." HorizontalAlignment="Left"/>
+                        <TextBlock Text="Saving creates or replaces the selected XML file and makes it active. It never writes passwords. Keep configuration files in a protected location."
+                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </TabItem>
         </TabControl>
     </DockPanel>
