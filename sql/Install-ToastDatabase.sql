@@ -86,6 +86,7 @@ CREATE TABLE dbo.ToastMessage (
     Body nvarchar(4000) NOT NULL,
     AcknowledgeButtonText nvarchar(200) NOT NULL CONSTRAINT DF_ToastMessage_AcknowledgeButtonText DEFAULT (N''Stäng''),
     CreatedUtc datetime2(7) NOT NULL CONSTRAINT DF_ToastMessage_CreatedUtc DEFAULT (SYSUTCDATETIME()),
+    PublishUtc datetime2(7) NULL,
     ExpiresUtc datetime2(7) NOT NULL,
     RepeatIntervalSeconds int NULL,
     RepeatCount int NULL,
@@ -98,6 +99,7 @@ CREATE TABLE dbo.ToastMessage (
         AND LTRIM(RTRIM(AcknowledgeButtonText)) COLLATE Latin1_General_100_CI_AS <> N''Timeout''
     ),
     CONSTRAINT CK_ToastMessage_Expiration CHECK (ExpiresUtc > CreatedUtc),
+    CONSTRAINT CK_ToastMessage_Publication CHECK (PublishUtc IS NULL OR (PublishUtc >= CreatedUtc AND ExpiresUtc > PublishUtc)),
     CONSTRAINT CK_ToastMessage_Repeat CHECK (
         (RepeatIntervalSeconds IS NULL AND RepeatCount IS NULL)
         OR (RepeatIntervalSeconds IS NOT NULL AND RepeatCount IS NOT NULL
@@ -181,6 +183,7 @@ BEGIN
     INNER JOIN dbo.ToastClient AS c ON c.ClientId = cg.ClientId
     WHERE c.ComputerName = @ComputerName AND c.IsActive = 1
       AND m.IsCancelled = 0
+      AND (m.PublishUtc IS NULL OR m.PublishUtc <= SYSUTCDATETIME())
       AND m.ExpiresUtc > SYSUTCDATETIME()
       AND (@MessageId IS NULL OR m.MessageId = @MessageId)
     ORDER BY m.MessageId;
@@ -198,7 +201,8 @@ CREATE PROCEDURE dbo.usp_QueueToastMessage
     @ActiveDuration int = NULL,
     @DurationUnit varchar(10) = NULL,
     @RepeatIntervalSeconds int = NULL,
-    @RepeatCount int = NULL
+    @RepeatCount int = NULL,
+    @PublishUtc datetime2(7) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -235,13 +239,15 @@ BEGIN
         THROW 50009, ''Active toast group was not found.'', 1;
 
     DECLARE @CreatedUtc datetime2(7) = SYSUTCDATETIME();
+    IF @PublishUtc IS NOT NULL AND @PublishUtc <= @CreatedUtc
+        THROW 50013, ''PublishUtc must be in the future.'', 1;
     IF @ExpiresUtc IS NULL
     BEGIN
         BEGIN TRY
             SET @ExpiresUtc = CASE @DurationUnit
-                WHEN ''Minutes'' THEN DATEADD(MINUTE, @ActiveDuration, @CreatedUtc)
-                WHEN ''Hours'' THEN DATEADD(HOUR, @ActiveDuration, @CreatedUtc)
-                WHEN ''Days'' THEN DATEADD(DAY, @ActiveDuration, @CreatedUtc)
+                WHEN ''Minutes'' THEN DATEADD(MINUTE, @ActiveDuration, COALESCE(@PublishUtc, @CreatedUtc))
+                WHEN ''Hours'' THEN DATEADD(HOUR, @ActiveDuration, COALESCE(@PublishUtc, @CreatedUtc))
+                WHEN ''Days'' THEN DATEADD(DAY, @ActiveDuration, COALESCE(@PublishUtc, @CreatedUtc))
             END;
         END TRY
         BEGIN CATCH
@@ -250,15 +256,15 @@ BEGIN
             THROW;
         END CATCH;
     END;
-    IF @ExpiresUtc IS NULL OR @ExpiresUtc <= @CreatedUtc
-        THROW 50011, ''ExpiresUtc must be a future UTC date.'', 1;
+    IF @ExpiresUtc IS NULL OR @ExpiresUtc <= COALESCE(@PublishUtc, @CreatedUtc)
+        THROW 50011, ''ExpiresUtc must be after publication.'', 1;
 
     INSERT dbo.ToastMessage (
-        GroupId, Title, Subtitle, Body, AcknowledgeButtonText, CreatedUtc,
+        GroupId, Title, Subtitle, Body, AcknowledgeButtonText, CreatedUtc, PublishUtc,
         ExpiresUtc, RepeatIntervalSeconds, RepeatCount
     )
     VALUES (
-        @GroupId, @Title, @Subtitle, @Body, @AcknowledgeButtonText, @CreatedUtc,
+        @GroupId, @Title, @Subtitle, @Body, @AcknowledgeButtonText, @CreatedUtc, @PublishUtc,
         @ExpiresUtc, @RepeatIntervalSeconds, @RepeatCount
     );
     SELECT CONVERT(bigint, SCOPE_IDENTITY()) AS MessageId;

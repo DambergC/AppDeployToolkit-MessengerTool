@@ -19,7 +19,9 @@ Optional independent subtitle.
 .PARAMETER ExpiresUtc
 Future timestamp with explicit timezone; cannot be combined with duration.
 .PARAMETER ActiveDuration
-Positive integer duration calculated at SQL queue time.
+Positive integer duration calculated from publication time.
+.PARAMETER PublishUtc
+Optional future timezone-qualified publication timestamp; omit to publish immediately.
 .PARAMETER DurationUnit
 Days, Hours or Minutes; required with ActiveDuration.
 .PARAMETER AcknowledgeButtonText
@@ -47,6 +49,7 @@ param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Body,
     [AllowNull()][AllowEmptyString()][string]$Subtitle,
     [Parameter(HelpMessage='DateTimeOffset or ISO 8601 timestamp with Z or an explicit timezone offset.')][AllowNull()]$ExpiresUtc,
+    [Parameter(HelpMessage='Future DateTimeOffset or ISO 8601 timestamp with Z or an explicit timezone offset.')][AllowNull()]$PublishUtc,
     [AllowNull()]$ActiveDuration,
     [ValidateSet('Days','Hours','Minutes')][string]$DurationUnit,
     [AllowNull()][AllowEmptyString()][string]$AcknowledgeButtonText = 'Stäng',
@@ -68,6 +71,13 @@ try {
 Import-Module "$PSScriptRoot\..\Module\ToastSql.psm1" -Force
 
 $expirySettings = Resolve-ToastExpirySettings -ExpiresUtc $ExpiresUtc -ActiveDuration $ActiveDuration -DurationUnit $DurationUnit
+$publishTime = $null
+if ($null -ne $PublishUtc) {
+    $publishTime = (Resolve-ToastExpirySettings -ExpiresUtc $PublishUtc).ExpiresUtc
+    if ($null -ne $expirySettings.ExpiresUtc -and $expirySettings.ExpiresUtc -le $publishTime) {
+        throw 'Expiry must be after the scheduled publication time.'
+    }
+}
 $repeatSettings = Resolve-ToastRepeatSettings -RepeatIntervalSeconds $RepeatIntervalSeconds -RepeatIntervalMinutes $RepeatIntervalMinutes -RepeatCount $RepeatCount
 $label = Resolve-ToastAcknowledgeButtonText -AcknowledgeButtonText $AcknowledgeButtonText
 $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
@@ -92,6 +102,7 @@ $params = @{
     Body = $Body
     AcknowledgeButtonText = $label
     ExpiresUtc = $expirySettings.ExpiresUtc
+    PublishUtc = $publishTime
     ActiveDuration = $expirySettings.ActiveDuration
     DurationUnit = $expirySettings.DurationUnit
     RepeatIntervalSeconds = $repeatSettings.RepeatIntervalSeconds
@@ -110,7 +121,8 @@ BEGIN TRY
         @ActiveDuration = @ActiveDuration,
         @DurationUnit = @DurationUnit,
         @RepeatIntervalSeconds = @RepeatIntervalSeconds,
-        @RepeatCount = @RepeatCount;
+        @RepeatCount = @RepeatCount,
+        @PublishUtc = @PublishUtc;
     EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
 END TRY
 BEGIN CATCH

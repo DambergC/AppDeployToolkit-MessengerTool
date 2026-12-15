@@ -101,12 +101,13 @@ Describe 'Existing message browser' {
         It 'reads a bounded newest-first list and preserves message data' {
             Mock Invoke-ToastSql {
                 $table = [System.Data.DataTable]::new()
-                foreach ($name in @('MessageId','GroupName','Title','Subtitle','Body','AcknowledgeButtonText','CreatedUtc','ExpiresUtc','RepeatIntervalSeconds','RepeatCount','IsCancelled')) {
+                foreach ($name in @('MessageId','GroupName','Title','Subtitle','Body','AcknowledgeButtonText','CreatedUtc','PublishUtc','ExpiresUtc','RepeatIntervalSeconds','RepeatCount','IsCancelled')) {
                     [void]$table.Columns.Add($name)
                 }
-                [void]$table.Rows.Add(@(42, 'Pilot', 'Title', [DBNull]::Value, "Line 1`nLine 2", 'OK', '2026-01-01', '2026-01-02', [DBNull]::Value, [DBNull]::Value, $false))
+                [void]$table.Rows.Add(@(42, 'Pilot', 'Title', [DBNull]::Value, "Line 1`nLine 2", 'OK', '2026-01-01', [DBNull]::Value, '2026-01-02', [DBNull]::Value, [DBNull]::Value, $false))
                 Write-Output -NoEnumerate $table
             }
+
             $rows = @(Get-ToastQueuedMessage -ConfigPath 'admin.xml')
             $rows.Count | Should -Be 1
             $rows[0].GroupName | Should -Be 'Pilot'
@@ -118,6 +119,25 @@ Describe 'Existing message browser' {
                 $CommandText -match 'FROM dbo.ToastMessage AS m' -and $CommandText -notmatch '\b(INSERT|UPDATE|DELETE)\b' -and
                 $CommandTimeoutSeconds -eq 15
             }
+        }
+
+        It 'loads active groups from SQL and propagates lookup errors' {
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('GroupName', [string])
+                [void]$table.Rows.Add('Pilot')
+                [void]$table.Rows.Add(('g' * 128))
+                Write-Output -NoEnumerate $table
+            }
+            $groups = @(Get-ToastMessageGroup -ConfigPath 'admin.xml')
+            $groups.Count | Should -Be 2
+            $groups[0] | Should -Be 'Pilot'
+            $groups[1].Length | Should -Be 128
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $CommandText -match 'WHERE IsActive = 1 ORDER BY GroupName'
+            }
+            Mock Invoke-ToastSql { throw 'Group lookup denied' }
+            { Get-ToastMessageGroup -ConfigPath 'admin.xml' } | Should -Throw '*Group lookup denied*'
         }
 
         It 'returns no messages for an empty table and propagates SQL failures' {

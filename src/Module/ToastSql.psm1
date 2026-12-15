@@ -15,6 +15,7 @@ $script:ToastSqlNullParameterDefinitions = @{
     AcknowledgeButtonText = @{ SqlDbType = [System.Data.SqlDbType]::NVarChar; Size = 200 }
     MessageId = @{ SqlDbType = [System.Data.SqlDbType]::BigInt }
     ExpiresUtc = @{ SqlDbType = [System.Data.SqlDbType]::DateTime2 }
+    PublishUtc = @{ SqlDbType = [System.Data.SqlDbType]::DateTime2 }
     ActiveDuration = @{ SqlDbType = [System.Data.SqlDbType]::Int }
     DurationUnit = @{ SqlDbType = [System.Data.SqlDbType]::VarChar; Size = 10 }
 }

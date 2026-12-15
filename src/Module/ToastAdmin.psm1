@@ -76,7 +76,9 @@ function Send-ToastMessage {
     Future DateTimeOffset, timezone-qualified DateTime, or ISO 8601 text with
     Z/offset. Specify either this or ActiveDuration with DurationUnit.
     .PARAMETER ActiveDuration
-    Positive integer duration, calculated by SQL at queue time.
+    Positive integer duration, calculated by SQL from publication time.
+    .PARAMETER PublishUtc
+    Optional future timezone-qualified publication timestamp; omitted for immediate publication.
     .PARAMETER DurationUnit
     Unit for ActiveDuration: Days, Hours or Minutes.
     .PARAMETER AcknowledgeButtonText
@@ -117,6 +119,7 @@ function Send-ToastMessage {
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Body,
         [AllowNull()][AllowEmptyString()][string]$Subtitle,
         [AllowNull()]$ExpiresUtc,
+        [AllowNull()]$PublishUtc,
         [AllowNull()]$ActiveDuration,
         [ValidateSet('Days','Hours','Minutes')][string]$DurationUnit,
         [AllowNull()][AllowEmptyString()][string]$AcknowledgeButtonText,
