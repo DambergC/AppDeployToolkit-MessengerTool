@@ -53,6 +53,7 @@ if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
 $state = @{ Worker = $null; Pending = $null; Operation = $null; GroupsLoaded = $false; OpenGroups = $false; TemplatesLoaded = $false; OpenTemplates = $false }
 $adminModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdmin.psm1'
 $browserModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageBrowser.psm1'
+$statisticsModulePath = Join-Path $PSScriptRoot '..\Module\ToastStatistics.psm1'
 $adComputersModulePath = Join-Path $PSScriptRoot '..\Module\ToastAdComputers.psm1'
 $templateModulePath = Join-Path $PSScriptRoot '..\Module\ToastMessageTemplate.psm1'
 $timer = [Windows.Threading.DispatcherTimer]::new()
@@ -89,6 +90,9 @@ $controls.ConfigPath.Add_TextChanged({
     $controls.MessageTemplate.ItemsSource = $null
     $controls.GroupComputers.ItemsSource = $null
     $controls.GroupComputersSummary.Text = 'Enter a SQL group name above to list its saved computer memberships.'
+    $controls.StatisticsGroups.ItemsSource = $null
+    $controls.StatisticsMessages.ItemsSource = $null
+    $controls.StatisticsSummary.Text = 'Refresh to load groups and message estimates.'
     $controls.AdGroups.ItemsSource = $null
     $state.GroupsLoaded = $false
     $state.TemplatesLoaded = $false
@@ -175,6 +179,7 @@ function Start-ToastGuiWorker {
                 'Queue' { Send-ToastMessage @Parameters -Confirm:$false }
                 'Read' { Get-ToastQueuedMessage @Parameters }
                 'Delete' { Remove-ToastQueuedMessage @Parameters -Confirm:$false }
+                'Statistics' { Get-ToastStatistics @Parameters }
                 'FindGroups' { Find-ToastADGroup @Parameters }
                 'ImportComputers' { Import-ToastADComputers @Parameters }
                 'GroupComputers' { Get-ToastGroupComputer @Parameters }
@@ -207,6 +212,22 @@ $controls.RefreshMessages.Add_Click({
     }
     catch {
         $controls.Status.Text = "Could not start message read: $($_.Exception.Message)"
+    }
+})
+
+$controls.RefreshStatistics.Add_Click({
+    if ($null -ne $state.Worker) { return }
+    $controls.StatisticsGroups.ItemsSource = $null
+    $controls.StatisticsMessages.ItemsSource = $null
+    try {
+        $controls.StatisticsSummary.Text = 'Reading group membership and message estimates from SQL. Please wait...'
+        $controls.Status.Text = $controls.StatisticsSummary.Text
+        Start-ToastGuiWorker -Operation 'Statistics' -ModulePath $statisticsModulePath `
+            -Parameters @{ ConfigPath = $controls.ConfigPath.Text }
+    }
+    catch {
+        $controls.StatisticsSummary.Text = "Could not start statistics read: $($_.Exception.Message)"
+        $controls.Status.Text = $controls.StatisticsSummary.Text
     }
 })
 
@@ -528,6 +549,17 @@ $timer.Add_Tick({
             $controls.GroupComputersSummary.Text = "$($results.Count) computer(s) in SQL group '$($controls.ImportGroupName.Text.Trim())', including inactive computers."
             $controls.Status.Text = $controls.GroupComputersSummary.Text
         }
+        elseif ($state.Operation -eq 'Statistics') {
+            if ($results.Count -ne 1 -or $null -eq $results[0].PSObject.Properties['Groups'] -or
+                    $null -eq $results[0].PSObject.Properties['Messages']) {
+                throw 'The statistics query did not return a complete result.'
+            }
+            $statistics = $results[0]
+            $controls.StatisticsGroups.ItemsSource = @($statistics.Groups)
+            $controls.StatisticsMessages.ItemsSource = @($statistics.Messages)
+            $controls.StatisticsSummary.Text = "Loaded $(@($statistics.Groups).Count) group(s) and $(@($statistics.Messages).Count) message(s). Traffic values estimate message text bytes per poll."
+            $controls.Status.Text = $controls.StatisticsSummary.Text
+        }
         elseif ($state.Operation -eq 'ReadTemplates') {
             Set-ToastGuiTemplateItems -Items $results
             $state.TemplatesLoaded = $true
@@ -565,6 +597,12 @@ $timer.Add_Tick({
             $controls.GroupComputers.ItemsSource = $null
             $controls.GroupComputersSummary.Text = 'Lookup failed. No results loaded.'
             $controls.Status.Text = "Could not read group computers: $($_.Exception.Message)"
+        }
+        elseif ($state.Operation -eq 'Statistics') {
+            $controls.StatisticsGroups.ItemsSource = $null
+            $controls.StatisticsMessages.ItemsSource = $null
+            $controls.StatisticsSummary.Text = 'Statistics lookup failed. No results loaded.'
+            $controls.Status.Text = "Could not read statistics: $($_.Exception.Message)"
         }
         elseif ($state.Operation -eq 'ReadTemplates') {
             Set-ToastGuiTemplateItems -Items @()
