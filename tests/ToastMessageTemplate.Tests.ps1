@@ -91,6 +91,36 @@ Describe 'Message template persistence' {
             }
         }
 
+        It 'updates only the selected template using validated parameters' {
+            $result = Update-ToastMessageTemplate @template -TemplateId 42
+            $result.TemplateId | Should -Be 42
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $CommandText -like 'UPDATE dbo.ToastMessageTemplate*' -and
+                $CommandText -like '*WHERE TemplateId = @TemplateId;*' -and
+                $Parameters.TemplateId -eq 42 -and $Parameters.Name -eq "Maintenance's template" -and
+                $Parameters.Body -eq "Save your work.`nRestart."
+            }
+        }
+
+        It 'rejects invalid updates before connecting and reports a missing template' {
+            $template.Title = ' '
+            { Update-ToastMessageTemplate @template -TemplateId 42 } | Should -Throw
+            Should -Invoke Invoke-ToastSql -Times 0
+            $template.Title = 'Valid'
+            Mock Invoke-ToastSql { Write-Output -NoEnumerate ([System.Data.DataTable]::new()) }
+            { Update-ToastMessageTemplate @template -TemplateId 42 } | Should -Throw '*not found*'
+        }
+
+        It 'deletes by ID and reports a missing template' {
+            (Remove-ToastMessageTemplate -ConfigPath admin.xml -TemplateId 42).TemplateId | Should -Be 42
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $CommandText -like 'DELETE FROM dbo.ToastMessageTemplate*WHERE TemplateId = @TemplateId;' -and
+                $Parameters.TemplateId -eq 42
+            }
+            Mock Invoke-ToastSql { Write-Output -NoEnumerate ([System.Data.DataTable]::new()) }
+            { Remove-ToastMessageTemplate -ConfigPath admin.xml -TemplateId 42 } | Should -Throw '*not found*'
+        }
+
         It 'rejects a missing save result and propagates SQL failures' {
             Mock Invoke-ToastSql { Write-Output -NoEnumerate ([System.Data.DataTable]::new()) }
             { Save-ToastMessageTemplate @template } | Should -Throw '*did not return*'

@@ -97,7 +97,7 @@
                         <ColumnDefinition Width="12"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
+                        <StackPanel>
                         <Label Target="{Binding ElementName=GroupName}" Content="_SQL group (required)" Padding="0"/>
                         <DockPanel>
                             <Button x:Name="RefreshMessageGroups" DockPanel.Dock="Right" Content="Refresh" Margin="8,3,0,10"/>
@@ -204,11 +204,18 @@
                     <ColumnDefinition Width="24"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <TextBlock Text="Import AD computers into a SQL notification group. Imports are additive and do not remove existing members."
                                TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name (max 20)" Padding="0"/>
-                    <TextBox x:Name="ImportGroupName" MaxLength="20"/>
+                    <Label Target="{Binding ElementName=ImportGroupName}" Content="_SQL notification group name (max 128)" Padding="0"/>
+                    <TextBox x:Name="ImportGroupName" MaxLength="128"/>
+                    <Label Target="{Binding ElementName=ImportSqlGroups}" Content="Existing SQL groups" Padding="0"/>
+                    <DockPanel>
+                        <Button x:Name="RefreshImportSqlGroups" DockPanel.Dock="Right" Content="Refresh" Margin="8,3,0,10"/>
+                        <ComboBox x:Name="ImportSqlGroups" DisplayMemberPath="GroupName" Margin="0,3,0,10"/>
+                    </DockPanel>
+                    <Button x:Name="DeleteSqlGroup" Content="Delete selected SQL group" HorizontalAlignment="Left" Margin="0,0,0,10"/>
                     <Label Target="{Binding ElementName=AdImportMode}" Content="AD selection _mode" Padding="0"/>
                     <ComboBox x:Name="AdImportMode" SelectedIndex="0" Margin="0,3,0,10">
                         <ComboBoxItem Content="AD group" Tag="Group"/>
@@ -233,6 +240,7 @@
                                    TextWrapping="Wrap"/>
                     </StackPanel>
                 </StackPanel>
+                </ScrollViewer>
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -280,12 +288,16 @@
                             <Label Target="{Binding ElementName=TemplateBody}" Content="Message (required, max 400 characters)" Padding="0"/>
                             <TextBox x:Name="TemplateBody" MaxLength="400" Height="130" AcceptsReturn="True"
                                      TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
-                            <Button x:Name="SaveTemplate" Content="_Save new template" HorizontalAlignment="Right"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="SaveTemplate" Content="_Save new template" Margin="0,0,8,0"/>
+                                <Button x:Name="UpdateTemplate" Content="Update selected"/>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                         <Button x:Name="RefreshTemplates" Content="_Refresh templates" Margin="0,0,8,0"/>
-                        <Button x:Name="UseTemplate" Content="_Use selected in Create message"/>
+                        <Button x:Name="UseTemplate" Content="_Use selected in Create message" Margin="0,0,8,0"/>
+                        <Button x:Name="DeleteTemplate" Content="Delete selected template"/>
                     </StackPanel>
                 </StackPanel>
                 <DataGrid x:Name="Templates" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"

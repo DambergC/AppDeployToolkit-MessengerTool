@@ -109,6 +109,13 @@ ADD AcknowledgeButtonText nvarchar(200) NOT NULL
     );
 ```
 
+För GUI-hantering av mallar måste `ToastMessageAdmin` ha läs-, infognings-,
+uppdaterings- och borttagningsrättigheter. En DBA kan vid behov köra:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.ToastMessageTemplate TO ToastMessageAdmin;
+```
+
 ### Lista mallar
 
 ```sql
