@@ -5,6 +5,10 @@ BeforeDiscovery {
 }
 
 Describe 'GUI XML configuration' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot '../src/Module/ToastSql.psm1') -Force
+    }
+
     BeforeEach {
         $xmlPath = Join-Path $TestDrive 'settings.xml'
         $settings = ConvertTo-ToastGuiConfig -SqlServer ' sql01.example.test ' -SqlDatabase 'Toast & More' `

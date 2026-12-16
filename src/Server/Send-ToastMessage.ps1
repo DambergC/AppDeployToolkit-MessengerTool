@@ -102,14 +102,28 @@ $params = @{
     Body = $Body
     AcknowledgeButtonText = $label
     ExpiresUtc = $expirySettings.ExpiresUtc
-    PublishUtc = $publishTime
     ActiveDuration = $expirySettings.ActiveDuration
     DurationUnit = $expirySettings.DurationUnit
     RepeatIntervalSeconds = $repeatSettings.RepeatIntervalSeconds
     RepeatCount = $repeatSettings.RepeatCount
 }
-$sql = @'
+$scheduleGuard = ''
+$scheduleArgument = ''
+if ($null -ne $publishTime) {
+    $params.PublishUtc = $publishTime
+    $scheduleGuard = @'
+    IF COL_LENGTH(N'dbo.ToastMessage', N'PublishUtc') IS NULL OR NOT EXISTS (
+        SELECT 1 FROM sys.parameters
+        WHERE object_id = OBJECT_ID(N'dbo.usp_QueueToastMessage')
+          AND name = N'@PublishUtc'
+    )
+        THROW 50014, 'Scheduled publication requires a database upgrade. Ask a DBA to run sql/Enable-ToastScheduledPublication.sql on the configured database.', 1;
+'@
+    $scheduleArgument = ', @PublishUtc = @PublishUtc'
+}
+$sql = @"
 BEGIN TRY
+$scheduleGuard
     EXEC sys.sp_set_session_context @key = N'DomainUser', @value = @DomainUser;
     EXEC dbo.usp_QueueToastMessage
         @GroupName = @GroupName,
@@ -121,15 +135,14 @@ BEGIN TRY
         @ActiveDuration = @ActiveDuration,
         @DurationUnit = @DurationUnit,
         @RepeatIntervalSeconds = @RepeatIntervalSeconds,
-        @RepeatCount = @RepeatCount,
-        @PublishUtc = @PublishUtc;
+        @RepeatCount = @RepeatCount$scheduleArgument;
     EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
 END TRY
 BEGIN CATCH
     EXEC sys.sp_set_session_context @key = N'DomainUser', @value = NULL;
     THROW;
 END CATCH
-'@
+"@
 $result = Invoke-ToastSql -ConnectionString $conn -SqlCredential $sqlCredential `
     -CommandText $sql -Parameters $params -CommandTimeoutSeconds $config.CommandTimeoutSeconds
 $queuedResult = Resolve-ToastQueueResult -Result $result
