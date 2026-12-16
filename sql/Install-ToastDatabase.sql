@@ -318,6 +318,31 @@ END;
 ';
 
     EXEC sys.sp_executesql N'
+CREATE PROCEDURE dbo.usp_DeleteToastGroup @GroupId int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.ToastGroup WITH (UPDLOCK, HOLDLOCK) WHERE GroupId = @GroupId)
+            THROW 50005, ''Group not found.'', 1;
+        DELETE FROM dbo.ToastClientGroup WHERE GroupId = @GroupId;
+        DELETE FROM dbo.ToastGroup WHERE GroupId = @GroupId;
+        COMMIT TRANSACTION;
+        SELECT @GroupId AS GroupId;
+    END TRY
+    BEGIN CATCH
+        DECLARE @ErrorNumber int = ERROR_NUMBER();
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        IF @ErrorNumber = 547
+            THROW 50006, ''Group is referenced by messages or other records and cannot be deleted.'', 1;
+        THROW;
+    END CATCH;
+END;
+';
+
+    EXEC sys.sp_executesql N'
 CREATE ROLE ToastClientReader AUTHORIZATION dbo;
 CREATE ROLE ToastMessageAdmin AUTHORIZATION dbo;
 GRANT EXECUTE ON OBJECT::dbo.usp_GetPendingToast TO ToastClientReader;
@@ -326,6 +351,7 @@ DENY EXECUTE ON OBJECT::dbo.usp_QueueToastMessage TO ToastClientReader;
 
 GRANT EXECUTE ON OBJECT::dbo.usp_QueueToastMessage TO ToastMessageAdmin;
 GRANT EXECUTE ON OBJECT::dbo.usp_ImportToastComputers TO ToastMessageAdmin;
+GRANT EXECUTE ON OBJECT::dbo.usp_DeleteToastGroup TO ToastMessageAdmin;
 GRANT SELECT, INSERT ON OBJECT::dbo.ToastGroup TO ToastMessageAdmin;
 GRANT SELECT ON OBJECT::dbo.ToastMessage TO ToastMessageAdmin;
 GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.ToastClient TO ToastMessageAdmin;

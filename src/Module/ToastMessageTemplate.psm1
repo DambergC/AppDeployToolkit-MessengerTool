@@ -63,4 +63,62 @@ VALUES (@Name, @Title, @Subtitle, @Body, @AcknowledgeButtonText);
     }
 }
 
-Export-ModuleMember -Function Get-ToastMessageTemplate, Save-ToastMessageTemplate
+function Update-ToastMessageTemplate {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter(Mandatory)][ValidateRange(1,2147483647)][int]$TemplateId,
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Body,
+        [string]$Subtitle,
+        [string]$AcknowledgeButtonText
+    )
+
+    $parameters = ConvertFrom-ToastTemplateForm -Name $Name -Title $Title -Subtitle $Subtitle `
+        -Body $Body -AcknowledgeButtonText $AcknowledgeButtonText
+    $parameters.TemplateId = $TemplateId
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $query = @'
+UPDATE dbo.ToastMessageTemplate
+SET Name = @Name, Title = @Title, Subtitle = @Subtitle, Body = @Body, AcknowledgeButtonText = @AcknowledgeButtonText
+OUTPUT inserted.TemplateId, inserted.Name, inserted.Title, inserted.Subtitle, inserted.Body, inserted.AcknowledgeButtonText
+WHERE TemplateId = @TemplateId;
+'@
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) -CommandText $query -Parameters $parameters `
+        -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    if ($result.Rows.Count -ne 1) { throw 'Template was not found or SQL did not return the updated template.' }
+    $row = $result.Rows[0]
+    [pscustomobject]@{
+        TemplateId = $row.TemplateId
+        Name = $row.Name
+        Title = $row.Title
+        Subtitle = $row.Subtitle
+        Body = $row.Body
+        AcknowledgeButtonText = $row.AcknowledgeButtonText
+    }
+}
+
+function Remove-ToastMessageTemplate {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter(Mandatory)][ValidateRange(1,2147483647)][int]$TemplateId
+    )
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) `
+        -CommandText 'DELETE FROM dbo.ToastMessageTemplate OUTPUT deleted.TemplateId WHERE TemplateId = @TemplateId;' `
+        -Parameters @{ TemplateId = $TemplateId } -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    if ($result.Rows.Count -ne 1) { throw 'Template was not found or SQL did not return the deleted template.' }
+    [pscustomobject]@{ TemplateId = $result.Rows[0].TemplateId }
+}
+
+Export-ModuleMember -Function Get-ToastMessageTemplate, Save-ToastMessageTemplate, Update-ToastMessageTemplate, Remove-ToastMessageTemplate

@@ -169,5 +169,40 @@ Describe 'AD computer import' {
             { Get-ToastGroupComputer -ConfigPath admin.xml -GroupName ' ' } | Should -Throw '*group name*'
             Should -Invoke Invoke-ToastSql -Times 0
         }
+
+        It 'lists active and inactive SQL groups without accessing AD' {
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('GroupId', [int])
+                [void]$table.Columns.Add('GroupName', [string])
+                [void]$table.Columns.Add('IsActive', [bool])
+                [void]$table.Rows.Add(42, 'Pilot', $false)
+                Write-Output -NoEnumerate $table
+            }
+            $groups = @(Get-ToastSqlGroup -ConfigPath admin.xml)
+            $groups.Count | Should -Be 1
+            $groups[0].IsActive | Should -BeFalse
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $CommandText -eq 'SELECT GroupId, GroupName, IsActive FROM dbo.ToastGroup ORDER BY GroupName;'
+            }
+            Should -Invoke Import-Module -Times 0
+        }
+
+        It 'deletes a SQL group by ID and propagates errors' {
+            Mock Invoke-ToastSql {
+                $table = [System.Data.DataTable]::new()
+                [void]$table.Columns.Add('GroupId', [int])
+                [void]$table.Rows.Add(42)
+                Write-Output -NoEnumerate $table
+            }
+            (Remove-ToastSqlGroup -ConfigPath admin.xml -GroupId 42).GroupId | Should -Be 42
+            Should -Invoke Invoke-ToastSql -Times 1 -Exactly -ParameterFilter {
+                $CommandText -eq 'EXEC dbo.usp_DeleteToastGroup @GroupId;' -and $Parameters.GroupId -eq 42
+            }
+            Mock Invoke-ToastSql { throw 'Group is referenced' }
+            { Remove-ToastSqlGroup -ConfigPath admin.xml -GroupId 42 } | Should -Throw '*referenced*'
+            Mock Invoke-ToastSql { Write-Output -NoEnumerate ([System.Data.DataTable]::new()) }
+            { Remove-ToastSqlGroup -ConfigPath admin.xml -GroupId 42 } | Should -Throw '*did not return*'
+        }
     }
 }

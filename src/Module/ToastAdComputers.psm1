@@ -105,4 +105,39 @@ ORDER BY c.ComputerName;
     }
 }
 
-Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADComputers, Get-ToastGroupComputer
+function Get-ToastSqlGroup {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$ConfigPath)
+
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) `
+        -CommandText 'SELECT GroupId, GroupName, IsActive FROM dbo.ToastGroup ORDER BY GroupName;' `
+        -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    foreach ($row in $result.Rows) {
+        [pscustomobject]@{ GroupId = $row.GroupId; GroupName = $row.GroupName; IsActive = $row.IsActive }
+    }
+}
+
+function Remove-ToastSqlGroup {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter(Mandatory)][ValidateRange(1,2147483647)][int]$GroupId
+    )
+    $config = Import-ToastConfig -Path $ConfigPath -RequiredProperties @(
+        'SqlServer','SqlDatabase','SqlPort','UseIntegratedSecurity','Encrypt',
+        'TrustServerCertificate','ConnectTimeoutSeconds','CommandTimeoutSeconds'
+    )
+    $result = Invoke-ToastSql -ConnectionString (Get-ToastConnectionString $config) `
+        -SqlCredential (Get-ToastSqlCredential $config) `
+        -CommandText 'EXEC dbo.usp_DeleteToastGroup @GroupId;' `
+        -Parameters @{ GroupId = $GroupId } -CommandTimeoutSeconds $config.CommandTimeoutSeconds
+    if ($result.Rows.Count -ne 1) { throw 'SQL did not return a deleted group.' }
+    [pscustomobject]@{ GroupId = $result.Rows[0].GroupId }
+}
+
+Export-ModuleMember -Function Find-ToastADGroup, Import-ToastADComputers, Get-ToastGroupComputer, Get-ToastSqlGroup, Remove-ToastSqlGroup
